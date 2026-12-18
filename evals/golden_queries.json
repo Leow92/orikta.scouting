@@ -279,5 +279,46 @@
         "discover": { "criteria": { "league": "Ligue 1", "max_age": 23 } }
       }
     }
+  },
+  {
+    "id": "shortlist-save-top3",
+    "query": "Find the best young strikers in Ligue 1 and save the top 3 to my shortlist",
+    "expect": {
+      "actions": ["discover", "shortlist"],
+      "language": "en",
+      "visible": ["shortlist"],
+      "calls": {
+        "discover": { "criteria": { "league": "Ligue 1", "position_contains": "strik" } },
+        "shortlist": {
+          "operation": "add",
+          "players": ["R. Duval", "M. Ferrand", "K. Sorel"]
+        }
+      }
+    }
+  },
+  {
+    "id": "shortlist-view",
+    "query": "Show me my shortlist",
+    "expect": {
+      "actions": ["shortlist"],
+      "language": "en",
+      "visible": ["shortlist"],
+      "calls": {
+        "shortlist": { "operation": "view" }
+      }
+    }
+  },
+  {
+    "id": "shortlist-analyze-first-saved",
+    "query": "Analyze the first player on my shortlist",
+    "expect": {
+      "actions": ["shortlist", "analyze"],
+      "language": "en",
+      "visible": ["analyze"],
+      "calls": {
+        "shortlist": { "operation": "view" },
+        "analyze": { "players": ["R. Duval"] }
+      }
+    }
   }
 ]

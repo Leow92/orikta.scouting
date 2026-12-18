@@ -504,3 +504,77 @@ class TestAssembleFinal:
     def test_empty_everything_defaults_to_guidance(self):
         out = _assemble_final("", [], "English")
         assert "scouting" in out.lower()
+
+
+# ---------------------------------------------------------------------------
+# Shortlist dispatch
+# ---------------------------------------------------------------------------
+
+class TestShortlistDispatch:
+
+    @staticmethod
+    def _shortlist_turn(operation, players=None, list_name="default",
+                        finish=True, language="en"):
+        args = {"operation": operation, "list_name": list_name}
+        if players is not None:
+            args["players"] = players
+        return _turn("shortlist", args, finish=finish, language=language)
+
+    def test_dispatches_to_shortlist(self):
+        turns = [self._shortlist_turn("view")]
+        with patch("agents.router.shortlist", return_value="EMPTY") as mock:
+            response, _ = _route("Show my shortlist", turns)
+
+        mock.assert_called_once()
+        args, kwargs = mock.call_args
+        assert args[0] == "view"
+        assert kwargs["list_name"] == "default"
+        assert response == "EMPTY"
+
+    def test_add_forwards_players(self):
+        turns = [self._shortlist_turn("add", players=["Bellingham"])]
+        with patch("agents.router.shortlist", return_value="SAVED") as mock:
+            response, _ = _route("Save Bellingham to my shortlist", turns)
+
+        _, kwargs = mock.call_args
+        assert kwargs["players"] == ["Bellingham"]
+        assert response == "SAVED"
+
+    def test_named_list_forwarded(self):
+        turns = [self._shortlist_turn("view", list_name="wingers")]
+        with patch("agents.router.shortlist", return_value="LIST") as mock:
+            _, _ = _route("Show my wingers shortlist", turns)
+
+        _, kwargs = mock.call_args
+        assert kwargs["list_name"] == "wingers"
+
+    def test_shortlist_names_covered_by_guard(self):
+        """Saving an invented name is rejected; a query name passes."""
+        turns = [
+            self._shortlist_turn("add", players=["Haaland"], finish=False),
+            self._shortlist_turn("add", players=["Bellingham"], finish=True),
+        ]
+        with patch("agents.router.shortlist", return_value="SAVED") as mock:
+            response, _ = _route("Save Bellingham to my shortlist", turns)
+
+        mock.assert_called_once()
+        _, kwargs = mock.call_args
+        assert kwargs["players"] == ["Bellingham"]
+        assert response == "SAVED"
+
+    def test_observation_names_can_be_saved(self):
+        """discover → shortlist add: the name comes from the observation."""
+        turns = [
+            _discover_turn({"position": "striker", "league": "Ligue 1"}, finish=False),
+            self._shortlist_turn("add", players=["R. Duval"], finish=True),
+        ]
+        with patch("agents.router.discover_players",
+                   return_value="| 1 | R. Duval | Rivois FC |"), \
+             patch("agents.router.shortlist", return_value="SAVED") as mock_s:
+            response, _ = _route(
+                "Find the best young striker in Ligue 1 and save him", turns)
+
+        mock_s.assert_called_once()
+        _, kwargs = mock_s.call_args
+        assert kwargs["players"] == ["R. Duval"]
+        assert response == "SAVED"

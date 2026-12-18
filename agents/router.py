@@ -14,6 +14,7 @@ from tools.analyze import analyze_player
 from tools.compare import compare_players
 from tools.similar import similar_players
 from tools.discover import discover_players
+from tools.shortlist import shortlist
 from prompts.render import render
 from utils.api_football import _normalize_name
 from utils.llm_client import llm_route, ACTIVE_ROUTER_MODEL, LLM_PROVIDER
@@ -26,7 +27,7 @@ MAX_TOOL_CALLS = 4       # tool executions per query
 OBSERVATION_CHAR_CAP = 4000
 SEPARATOR = "\n\n---\n\n"
 
-_TOOL_ACTIONS = ("analyze", "compare", "similar", "discover")
+_TOOL_ACTIONS = ("analyze", "compare", "similar", "discover", "shortlist")
 
 # ------------------------------------------------------------------ #
 # LLM turn                                                             #
@@ -151,6 +152,15 @@ def _run_tool(
             pipeline_log.log(f"[router] Tool: discover → {criteria}")
             return discover_players(
                 criteria, language=language, skip_llm=skip_llm, user_query=user_query,
+            )
+        if action == "shortlist":
+            op = args.get("operation") or "view"
+            pipeline_log.log(f"[router] Tool: shortlist → {op} ({args.get('list_name') or 'default'})")
+            return shortlist(
+                op,
+                players=args.get("players") or [],
+                list_name=args.get("list_name") or "default",
+                language=language,
             )
         return f"⚠️ Unknown tool: {action}"
     except Exception as e:

@@ -14,7 +14,9 @@
 
 from __future__ import annotations
 import json
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 from unittest.mock import patch
@@ -56,11 +58,32 @@ STUB_OUTPUTS = {
         "<!--STUB_OUTPUT_DISCOVER-->"
     ),
 }
+
+
+def _shortlist_stub_output(op: str, players: list) -> str:
+    """Operation-aware shortlist stub.  The view stub returns fixed saved
+    names so memory-dependent chains (view → analyze) can plan over them."""
+    if op == "add":
+        names = ", ".join(f"**{p}**" for p in players) or "nothing"
+        return (
+            f"✅ Saved to **default**: {names}.\n\n"
+            f"**default** now holds {max(len(players), 3)} player(s): "
+            "R. Duval, M. Ferrand, K. Sorel.\n\n"
+            "<!--STUB_OUTPUT_SHORTLIST-->"
+        )
+    if op == "clear":
+        return "🗑️ Shortlist **default** cleared.\n\n<!--STUB_OUTPUT_SHORTLIST-->"
+    return (
+        "📌 Shortlist **default** (3 player(s)): "
+        "**R. Duval**, **M. Ferrand**, **K. Sorel**.\n\n"
+        "<!--STUB_OUTPUT_SHORTLIST-->"
+    )
 MARKERS = {
     "analyze": "<!--STUB_OUTPUT_ANALYZE-->",
     "compare": "<!--STUB_OUTPUT_COMPARE-->",
     "similar": "<!--STUB_OUTPUT_SIMILAR-->",
     "discover": "<!--STUB_OUTPUT_DISCOVER-->",
+    "shortlist": "<!--STUB_OUTPUT_SHORTLIST-->",
 }
 
 
@@ -70,6 +93,9 @@ def _make_recorder(calls: list):
             calls.append({"action": action, "args": list(args), "kwargs": kwargs})
             if action == "discover":
                 return _discover_stub_output(args[0] if args else {})
+            if action == "shortlist":
+                return _shortlist_stub_output(args[0] if args else "view",
+                                               kwargs.get("players") or [])
             return STUB_OUTPUTS[action]
         return stub
     return make_stub
@@ -135,7 +161,9 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
         call = action_calls[0]
 
         if "players" in spec:
-            got = call["args"][0] if call["args"] else []
+            # shortlist passes players as a kwarg, other tools positionally
+            got = (call["kwargs"].get("players") or []) if action == "shortlist" \
+                else (call["args"][0] if call["args"] else [])
             wanted = spec["players"]
             if len(got) != len(wanted):
                 failures.append(f"{action} players: expected {len(wanted)} names, got {got}")
@@ -145,6 +173,11 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
                 if not any(want.lower() in g.lower() or g.lower() in want.lower()
                            for g in got):
                     failures.append(f"{action} players: {want!r} not matched in {got}")
+
+        if "operation" in spec:
+            got_op = call["args"][0] if call["args"] else call["kwargs"].get("operation")
+            if got_op != spec["operation"]:
+                failures.append(f"{action} operation: expected {spec['operation']!r}, got {got_op!r}")
 
         if "criteria" in spec:
             got = call["args"][0] if call["args"] else {}
@@ -168,6 +201,10 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
 # Runner
 # ---------------------------------------------------------------------------
 def run(filter_str: str | None = None) -> int:
+    # Isolate shortlist storage: the tool is stubbed so the real DB is never
+    # touched, but pin the path anyway so a stub gap can't touch real data.
+    os.environ["ORIKTA_SHORTLIST_DB"] = str(Path(tempfile.mkdtemp()) / "eval_shortlists.db")
+
     cases = json.loads(GOLDEN.read_text())
     if filter_str:
         cases = [c for c in cases if filter_str.lower() in c["id"].lower()]
@@ -182,7 +219,8 @@ def run(filter_str: str | None = None) -> int:
             with patch("agents.router.analyze_player", side_effect=stubber("analyze")), \
                  patch("agents.router.compare_players", side_effect=stubber("compare")), \
                  patch("agents.router.similar_players", side_effect=stubber("similar")), \
-                 patch("agents.router.discover_players", side_effect=stubber("discover")):
+                 patch("agents.router.discover_players", side_effect=stubber("discover")), \
+                 patch("agents.router.shortlist", side_effect=stubber("shortlist")):
                 from agents.router import route_query
                 response, language = route_query(case["query"])
             failures = _check_case(case, calls, response, language)

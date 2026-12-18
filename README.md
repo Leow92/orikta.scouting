@@ -29,6 +29,7 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 - **Agentic multi-step queries**: the orchestrator chains tools when needed — *"find the best young strikers in Ligue 1 and analyze the top one"* runs discover → analyze.
 - Single-player scouting or two-player head-to-head comparison.
 - **Player discovery**: shortlist players by position, age, league, and club — "Find the best U21 left-backs in Ligue 1" or "qui est le meilleur milieu de Marseille ?" return ranked, graded lists.
+- **Persistent shortlists (memory)**: save players for later and recall them in follow-up queries — *"save the top 3 to my shortlist"*, then *"analyze the first player on my shortlist"*. Saved lists show in the sidebar (SQLite-backed; ephemeral on Streamlit Cloud).
 - **Team Builder**: pick a formation, slot in players, get role-fit grades on a visual pitch diagram.
 - Deterministic layer: per-90 stats, percentile grades, role fit score, head-to-head deltas, profile similarity, play-style fit.
 - **Fast preview**: skip the LLM call for instant deterministic output.
@@ -155,6 +156,7 @@ agents/router.py                    # Agentic orchestrator loop (plan → tool �
 tools/analyze.py                    # Single-player pipeline
 tools/compare.py                    # Two-player pipeline
 tools/discover.py                   # Player discovery (position/age/league shortlists)
+tools/shortlist.py                  # SQLite-backed saved shortlists (add/view/clear)
 tools/grading.py                    # Role weights, grading, play-style presets
 tools/team_builder.py               # Formation definitions, slot fetch & grade, team scoring
 utils/api_football.py               # REST client for API-football v3

@@ -1,6 +1,7 @@
 import time
 import streamlit as st
 from agents.router import route_query
+from tools.shortlist import get_all_shortlists
 from ui.branding import footer_brand
 from ui.status import thinking_line as _thinking_line
 from ui.themes import get_theme_css
@@ -197,6 +198,17 @@ with st.sidebar:
         st.session_state.selected_history_index = prompt_options.index(sel)
     else:
         st.info("No history yet.")
+
+# -------- Sidebar: Shortlists (read-only view of saved players) --------
+with st.sidebar:
+    st.markdown("### 📌 Shortlists")
+    saved_lists = get_all_shortlists()
+    if saved_lists:
+        for list_name, players in saved_lists.items():
+            with st.expander(f"📋 {list_name} ({len(players)})"):
+                st.markdown("\n".join(f"{i}. **{p}**" for i, p in enumerate(players, 1)))
+    else:
+        st.caption("No saved players yet — try \"save the top 3 to my shortlist\".")
 
 def display_pipeline_logs(logs, expanded: bool = False) -> None:
     if not logs:
