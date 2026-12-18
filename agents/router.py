@@ -254,18 +254,28 @@ def _assemble_final(message: str, outputs: list[str], language: str,
 # ------------------------------------------------------------------ #
 # Answer layer — always answer the initial question                    #
 # ------------------------------------------------------------------ #
-def _synthesize_answer(user_query: str, outputs: list[str], language: str) -> str:
+def _synthesize_answer(
+    user_query: str,
+    outputs: list[str],
+    language: str,
+    output_tools: list[str] | None = None,
+) -> str:
     """One narrative call that answers the user's question, grounded in the
     collected tool outputs.  The deterministic outputs (tables, graphs,
     reports) are shown beneath it verbatim — this layer is the answer,
-    they are the evidence."""
-    context = "\n\n---\n\n".join(_sanitize_observation(o) for o in outputs)
+    they are the evidence.  Sources are numbered so the model can cite
+    them with [n] markers, which the UI turns into clickable chips."""
+    tools = output_tools or ["tool"] * len(outputs)
+    sections = []
+    for i, (tool, out) in enumerate(zip(tools, outputs), 1):
+        sections.append(f"## Source {i} — {tool}\n{_sanitize_observation(out)}")
+    context = "\n\n".join(sections)
     if len(context) > 12000:
         context = context[:12000] + "\n…(truncated)"
     try:
         pipeline_log.log("[router] Synthesizing answer (narrative LLM)…")
         answer = llm_chat(
-            render("answer_v0.1.j2", user_query=user_query, outputs=context),
+            render("answer_v0.2.j2", user_query=user_query, sources=context),
             language,
             temperature=0.3,   # grounded extraction, not creative prose
         ).strip()
@@ -287,13 +297,15 @@ def _deliver(
     lead_in: str = "",
     truncated: bool = False,
     trace: "Trace | None" = None,
+    output_tools: list[str] | None = None,
 ) -> tuple[str, str]:
     """Assemble the deliverable: a synthesized answer to the user's question
     on top, the collected tool outputs verbatim beneath.  When synthesis is
     skipped (fast preview) or fails, the orchestrator's lead-in is used."""
     if outputs and not skip_llm:
         t0 = time.perf_counter()
-        answer = _synthesize_answer(user_query, outputs, language)
+        answer = _synthesize_answer(user_query, outputs, language,
+                                     output_tools=output_tools)
         if trace is not None:
             trace.add("synthesis", latency_ms=round((time.perf_counter() - t0) * 1000, 1),
                       chars=len(answer), used=bool(answer))
@@ -322,6 +334,7 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
         {"role": "user",   "content": user_query},
     ]
     outputs: list[str] = []
+    output_tools: list[str] = []   # tool name per output, for citations
     language = "English"
     tool_calls = 0
     observations_text = ""   # accumulated observations, for the name guard
@@ -378,7 +391,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
             pipeline_log.log("[router] Final answer assembled "
                              f"({len(outputs)} tool output(s))", level="success")
             response, lang = _deliver(user_query, outputs, language, skip_llm,
-                                      lead_in=routing.get("message") or "", trace=trace)
+                                      lead_in=routing.get("message") or "", trace=trace,
+                                      output_tools=output_tools)
             trace.write("final", outputs=len(outputs), output_chars=len(response))
             return response, lang
 
@@ -387,7 +401,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
             if tool_calls >= MAX_TOOL_CALLS:
                 pipeline_log.log("[router] Tool budget exhausted — forcing final", level="warning")
                 response, lang = _deliver(user_query, outputs, language, skip_llm,
-                                          truncated=True, trace=trace)
+                                          truncated=True, trace=trace,
+                                          output_tools=output_tools)
                 trace.write("tool_budget_exhausted", outputs=len(outputs),
                             output_chars=len(response))
                 return response, lang
@@ -420,11 +435,13 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
                       output_chars=len(observation))
             tool_calls += 1
             outputs.append(observation)
+            output_tools.append(action)
 
             if routing.get("finish"):
                 pipeline_log.log(f"[router] finish=true — returning {action} output", level="success")
                 response, lang = _deliver(user_query, [observation], language,
-                                          skip_llm, trace=trace)
+                                          skip_llm, trace=trace,
+                                          output_tools=[action])
                 trace.write("finish_true", action=action, output_chars=len(response))
                 return response, lang
 
@@ -449,7 +466,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
     pipeline_log.log("[router] Turn budget exhausted — assembling partial answer", level="warning")
     if outputs:
         response, lang = _deliver(user_query, outputs, language, skip_llm,
-                                  truncated=True, trace=trace)
+                                  truncated=True, trace=trace,
+                                  output_tools=output_tools)
         trace.write("turn_budget_exhausted", outputs=len(outputs),
                     output_chars=len(response))
         return response, lang

@@ -17,7 +17,7 @@ def _logs(*messages: str) -> list[LogEntry]:
 class TestThinkingLine:
 
     def test_empty(self):
-        assert thinking_line([]) == "⚙️ **Orikta** — starting…"
+        assert thinking_line([]) == "**Orikta** — starting…"
 
     def test_orchestrator_planning(self):
         line = thinking_line(_logs("[router] Orchestrator turn (mistral/mistral-5-nano)…"))
@@ -29,14 +29,14 @@ class TestThinkingLine:
             "[router] Action: analyze | Finish: True | Language: en",
             "[router] Thought: Single-player evaluation, one tool call answers it.",
         ))
-        assert line == "🧠 **Orchestrator** — _Single-player evaluation, one tool call answers it._"
+        assert line == "**Orchestrator** — _Single-player evaluation, one tool call answers it._"
 
     def test_analyze_tool_shows_player(self):
         line = thinking_line(_logs(
             "[router] Tool: analyze → ['Bellingham']",
             "[analyze] Starting analysis for: Bellingham",
         ))
-        assert line == "📊 **Analyze** — building the scouting report for Bellingham…"
+        assert line == "**Analyze** — building the scouting report for Bellingham…"
 
     def test_compare_tool_shows_both_players(self):
         line = thinking_line(_logs("[router] Tool: compare → ['D. Doué', 'Mbappé']"))
@@ -44,7 +44,7 @@ class TestThinkingLine:
 
     def test_similar_tool(self):
         line = thinking_line(_logs("[router] Tool: similar → ['Bellingham']"))
-        assert line == "🔍 **Similar** — scanning the league pool for players like Bellingham…"
+        assert line == "**Similar** — scanning the league pool for players like Bellingham…"
 
     def test_discover_tool_shows_league(self):
         line = thinking_line(_logs(
@@ -86,4 +86,4 @@ class TestThinkingLine:
 
     def test_unknown_logs_fall_back(self):
         assert thinking_line(_logs("[something] unrelated message")) == \
-            "⚙️ **Orikta** — working…"
+            "**Orikta** — working…"

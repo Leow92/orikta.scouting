@@ -3,6 +3,7 @@ import streamlit as st
 from agents.router import route_query
 from tools.shortlist import get_all_shortlists
 from ui.branding import footer_brand
+from ui.citations import split_answer, has_citations, answer_pills, extract_sources
 from ui.status import thinking_line as _thinking_line
 from ui.themes import get_theme_css
 import utils.pipeline_log as pipeline_log
@@ -17,7 +18,7 @@ _LEVEL_ICON = {
 # -------- Page config & theme --------
 st.set_page_config(
     page_title="orikta.scouting — Scouting Chat",
-    page_icon="⚽",
+    page_icon=None,
     layout="wide",
 )
 
@@ -32,7 +33,7 @@ st.markdown(get_theme_css(), unsafe_allow_html=True)
 # -------- Sidebar: Options --------
 with st.sidebar:
     fast_preview = st.toggle(
-        "⚡ Fast preview (skip LLM)",
+        "Fast preview (skip LLM)",
         value=st.session_state.get("_orikta_fast_preview", False),
         help="Skip LLM analysis for speed.",
     )
@@ -99,25 +100,56 @@ def _logs_code(logs) -> str:
         for e in logs
     )
 
+# -------- Citations: pills in the answer, hover tooltip = the source --------
+def display_answer_and_report(content: str, msg_key: str, logs):
+    """Render the deliverable: answer with citation pills on top (hover a
+    pill to see the source excerpt), tool outputs beneath.  Falls back to
+    a plain report when there is no synthesized answer or no markers."""
+    answer, body = split_answer(content)
+    if has_citations(answer):
+        sources = extract_sources(body, logs)
+        st.markdown(answer_pills(answer, sources), unsafe_allow_html=True)
+        if body.strip():
+            display_report(body)
+        return
+    display_report(content)
+
+
 # -------- Assistant message (rendered from state on every rerun) --------
 def _render_assistant(msg: dict, key: str):
-    with st.chat_message("assistant", avatar="⚽"):
-        display_report(msg["content"])
+    with st.chat_message("assistant", ):
+        display_answer_and_report(msg["content"], key, msg.get("logs"))
         mode = "Fast" if msg.get("skip_llm") else "Full"
         if msg.get("elapsed"):
-            st.caption(f"⏱️ {msg['elapsed']:.1f}s • {mode}")
+            st.caption(f"{msg['elapsed']:.1f}s · {mode}")
         logs = msg.get("logs") or []
         if logs:
-            with st.expander("🪵 Pipeline logs", expanded=False):
+            with st.expander("Pipeline logs", expanded=False):
                 st.code(_logs_code(logs), language=None)
 
 # -------- Conversation --------
+import html as _html
+
+def _render_user(content: str):
+    """User question — right-aligned bubble, no avatar (generic chat layout)."""
+    st.markdown(
+        '<div class="orikta-user-row"><span class="orikta-user-bubble">'
+        + _html.escape(content).replace("\n", "<br>")
+        + "</span></div>",
+        unsafe_allow_html=True,
+    )
+
 for i, msg in enumerate(st.session_state.messages):
     if msg["role"] == "user":
-        with st.chat_message("user"):
-            st.markdown(msg["content"])
+        _render_user(msg["content"])
     else:
         _render_assistant(msg, key=f"m{i}")
+
+# -------- Chat input (pinned to the bottom by Streamlit) --------
+prompt = st.chat_input("Ask anything — e.g. Is Bellingham good for a CL side?")
+_pending = st.session_state.pop("_pending_prompt", None)
+if _pending:
+    prompt = _pending
 
 # -------- Empty state: greeting + suggestion chips --------
 SUGGESTIONS = [
@@ -127,19 +159,13 @@ SUGGESTIONS = [
     "Qui sont les 10 meilleurs buteurs des 5 grands championnats ?",
 ]
 
-if not st.session_state.messages:
-    st.markdown("### 👋 Ask anything about players")
+if not st.session_state.messages and not prompt:
+    st.markdown("### Ask anything about players")
     st.caption("Analysis • Comparisons • Discovery • Trends • Shortlists — grounded in live data.")
     cols = st.columns(3)
     for i, s in enumerate(SUGGESTIONS):
         if cols[i % 3].button(s, key=f"sugg_{i}", use_container_width=True):
             st.session_state["_pending_prompt"] = s
-
-# -------- Chat input (pinned to the bottom by Streamlit) --------
-prompt = st.chat_input("Ask anything — e.g. Is Bellingham good for a CL side?")
-_pending = st.session_state.pop("_pending_prompt", None)
-if _pending:
-    prompt = _pending
 
 # Footer inside the bottom block — renders BELOW the pinned chat bar
 # (st.chat_input enqueues itself into the bottom container; st._bottom is
@@ -159,18 +185,17 @@ if prompt:
     st.session_state["_scroll_to_bottom"] = True
 
     # user message — live now, persisted for future reruns
-    with st.chat_message("user"):
-        st.markdown(prompt)
+    _render_user(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
 
-    with st.chat_message("assistant", avatar="⚽"):
+    with st.chat_message("assistant", ):
         response, elapsed = None, 0.0
-        with st.status("🔎 Building report…", expanded=True) as status:
+        with st.status("Building report…", expanded=True) as status:
             # live progress only — the answer itself renders BELOW the status,
             # directly in the chat; logs stay collapsed inside the status
             _thinking_slot = st.empty()
-            _thinking_slot.markdown("⚙️ **Orikta** — starting…")
-            with st.expander("🪵 Pipeline logs", expanded=verbose):
+            _thinking_slot.markdown("**Orikta** — starting…")
+            with st.expander("Pipeline logs", expanded=verbose):
                 _log_slot = st.empty()
             t0 = time.time()
             pipeline_log.reset()
@@ -179,15 +204,15 @@ if prompt:
                 response, _ = route_query(prompt, skip_llm=fast_preview)
                 elapsed = time.time() - t0
                 pipeline_log.set_ui_callback(None)
-                _thinking_slot.markdown(f"✅ **Done** — report ready in {elapsed:.1f}s")
+                _thinking_slot.markdown(f"**Done** — report ready in {elapsed:.1f}s")
                 status.update(
-                    label=f"✅ Report ready — {elapsed:.1f}s",
+                    label=f"Report ready — {elapsed:.1f}s",
                     state="complete", expanded=verbose,
                 )
             except Exception as e:
                 pipeline_log.set_ui_callback(None)
-                _thinking_slot.markdown("❌ **Failed** — see the logs below")
-                status.update(label="❌ Generation failed", state="error", expanded=True)
+                _thinking_slot.markdown("**Failed** — see the logs below")
+                status.update(label="Generation failed", state="error", expanded=True)
                 response = f"⚠️ Error: {e}"
                 st.session_state.messages.append({
                     "role": "assistant", "content": response,
@@ -195,9 +220,9 @@ if prompt:
                 })
 
         # the answer — rendered directly in the chat, never inside the dropdown
-        display_report(response)
+        display_answer_and_report(response, "live", pipeline_log.get_logs())
         if elapsed:
-            st.caption(f"⏱️ {elapsed:.1f}s • {'Fast' if fast_preview else 'Full'}")
+            st.caption(f"{elapsed:.1f}s · {'Fast' if fast_preview else 'Full'}")
         if not str(response).startswith("⚠️"):
             st.session_state.messages.append({
                 "role": "assistant", "content": response,
@@ -287,11 +312,11 @@ st.components.v1.html("""
 
 # -------- Sidebar: Shortlists (read-only view of saved players) --------
 with st.sidebar:
-    st.markdown("### 📌 Shortlists")
+    st.markdown("### Shortlists")
     saved_lists = get_all_shortlists()
     if saved_lists:
         for list_name, players in saved_lists.items():
-            with st.expander(f"📋 {list_name} ({len(players)})"):
+            with st.expander(f"{list_name} ({len(players)})"):
                 st.markdown("\n".join(f"{i}. **{p}**" for i, p in enumerate(players, 1)))
     else:
         st.caption("No saved players yet — try \"save the top 3 to my shortlist\".")

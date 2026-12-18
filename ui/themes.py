@@ -210,6 +210,66 @@ pre, code { color: #1f2937 !important; }
     border-color: #059669 !important;
     box-shadow: 0 0 0 2px rgba(5,150,105,0.15) !important;
 }
+/* Chat layout — user bubble right, no avatars (generic AI-tool look) */
+.orikta-user-row { display: flex; justify-content: flex-end; margin: 10px 0; }
+.orikta-user-bubble {
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px 16px 4px 16px;
+    padding: 10px 16px;
+    max-width: 75%;
+    color: #111827 !important;
+    font-size: 15.5px;
+    line-height: 1.6;
+    display: inline-block;
+}
+[data-testid="stChatMessageAvatarAssistant"],
+[data-testid="stChatMessageAvatarUser"],
+[data-testid="stChatMessageAvatarCustom"] { display: none !important; }
+
+/* Citation chips in the answer — clickable, open the sources drawer */
+.orikta-cite {
+    display: inline-block;
+    min-width: 16px;
+    padding: 0 5px;
+    margin: 0 2px;
+    border-radius: 8px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #047857;
+    font-size: 0.72em;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    line-height: 1.5;
+    user-select: none;
+}
+.orikta-cite:hover { background: #d1fae5; }
+.orikta-cite { position: relative; cursor: help; }
+.orikta-tip {
+    display: none;
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 340px;
+    max-width: 80vw;
+    background: #111827;
+    color: #f9fafb;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: left;
+    white-space: normal;
+    z-index: 1000;
+    box-shadow: 0 8px 24px rgba(17, 24, 39, 0.3);
+}
+.orikta-tip, .orikta-tip * { color: #f9fafb !important; }
+.orikta-tip b { color: #6ee7b7 !important; }
+.orikta-cite:hover .orikta-tip { display: block; }
+
 /* Chat bar — minimal: no container chrome, one clean rounded field */
 [data-testid="stChatInput"],
 [data-testid="stChatInput"] > div {
