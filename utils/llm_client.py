@@ -144,7 +144,7 @@ def _chat_mistral(user_content: str, language: str, model: str,
             kwargs["reasoning_effort"] = "low"
             kwargs["max_tokens"] = 8000
         else:
-            kwargs["temperature"] = 1
+            kwargs["temperature"] = temperature
         resp = _mistral_client().chat.complete(**kwargs)
         result = _extract_text(resp.choices[0].message.content).strip()
         if not result:

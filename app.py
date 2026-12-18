@@ -6,6 +6,7 @@ from ui.branding import footer_brand
 from ui.citations import split_answer, has_citations, answer_pills, extract_sources
 from ui.status import thinking_line as _thinking_line
 from ui.themes import get_theme_css
+from utils.rewriter import rewrite_followup
 import utils.pipeline_log as pipeline_log
 
 _LEVEL_ICON = {
@@ -184,6 +185,9 @@ def _push_live_logs(thinking_slot, log_slot, entries):
 if prompt:
     st.session_state["_scroll_to_bottom"] = True
 
+    # history BEFORE this question — used to resolve follow-up references
+    prior_history = list(st.session_state.messages)
+
     # user message — live now, persisted for future reruns
     _render_user(prompt)
     st.session_state.messages.append({"role": "user", "content": prompt})
@@ -201,7 +205,13 @@ if prompt:
             pipeline_log.reset()
             pipeline_log.set_ui_callback(lambda entries: _push_live_logs(_thinking_slot, _log_slot, entries))
             try:
-                response, _ = route_query(prompt, skip_llm=fast_preview)
+                # follow-ups: resolve "the first one"/"him" into a standalone
+                # question for the stateless router; the chat keeps the
+                # original wording
+                query_for_router = rewrite_followup(prompt, prior_history)
+                if query_for_router != prompt:
+                    pipeline_log.log(f"[rewriter] Standalone: {query_for_router}", level="success")
+                response, _ = route_query(query_for_router, skip_llm=fast_preview)
                 elapsed = time.time() - t0
                 pipeline_log.set_ui_callback(None)
                 _thinking_slot.markdown(f"**Done** — report ready in {elapsed:.1f}s")
