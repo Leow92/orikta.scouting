@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+# evals/run_evals.py
+#
+# Agent eval suite: runs golden queries against the REAL orchestrator LLM
+# with stubbed tools (no API-football, no narrative cost).  This isolates
+# the routing/planning intelligence — the layer that regresses when prompts
+# or models change.
+#
+# Usage:
+#   python evals/run_evals.py                # full suite
+#   python evals/run_evals.py --filter chain  # subset by id substring
+#
+# Requires MISTRAL_API_KEY (orchestrator calls are real).  ~1-2 min, ~$0.01.
+
+from __future__ import annotations
+import json
+import sys
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+EVALS_DIR = Path(__file__).parent
+GOLDEN = EVALS_DIR / "golden_queries.json"
+
+# repo root on sys.path so `agents`, `tools`, `utils` import cleanly
+sys.path.insert(0, str(EVALS_DIR.parent))
+
+# ---------------------------------------------------------------------------
+# Deterministic tool stubs — realistic enough for the orchestrator to plan
+# over (names to extract from observations), with markers to check which
+# outputs survive into the final answer.
+# ---------------------------------------------------------------------------
+STUB_OUTPUTS = {
+    "analyze": (
+        "### Deep Analysis\n\n**R. Duval** is an elite profile: "
+        "Goals per 90 — 99p, Assists per 90 — 96p.\n\n"
+        "<!--STUB_OUTPUT_ANALYZE-->"
+    ),
+    "compare": (
+        "### 🆚 Head-to-Head\n\nR. Duval vs the other player.\n\n"
+        "<!--STUB_OUTPUT_COMPARE-->"
+    ),
+    "similar": (
+        "### 🔍 Similar Players\n\n"
+        "| # | Player | Club | Similarity |\n|---|---|---|---|\n"
+        "| 1 | **R. Duval** | Olympique Rivois | 91.2/100 |\n"
+        "| 2 | M. Ferrand | FC Valmont | 85.0/100 |\n\n"
+        "<!--STUB_OUTPUT_SIMILAR-->"
+    ),
+    "discover": (
+        "### 🌟 Discovery — Best players\n\n"
+        "| # | Player | Club | Position | Age | Grade |\n|---|---|---|---|---:|---:|\n"
+        "| 1 | **A. Topplayer** | Test FC | Attacker | 22 | 71.3/100 |\n"
+        "| 2 | B. Second | Test FC | Attacker | 24 | 68.0/100 |\n"
+        "| 3 | C. Third | Test FC | Attacker | 25 | 65.1/100 |\n\n"
+        "<!--STUB_OUTPUT_DISCOVER-->"
+    ),
+}
+MARKERS = {
+    "analyze": "<!--STUB_OUTPUT_ANALYZE-->",
+    "compare": "<!--STUB_OUTPUT_COMPARE-->",
+    "similar": "<!--STUB_OUTPUT_SIMILAR-->",
+    "discover": "<!--STUB_OUTPUT_DISCOVER-->",
+}
+
+
+def _make_recorder(calls: list):
+    def make_stub(action: str):
+        def stub(*args, **kwargs):
+            calls.append({"action": action, "args": list(args), "kwargs": kwargs})
+            if action == "discover":
+                return _discover_stub_output(args[0] if args else {})
+            return STUB_OUTPUTS[action]
+        return stub
+    return make_stub
+
+
+def _discover_stub_output(criteria: dict) -> str:
+    """Criteria-aware discover stub: the observation must plausibly match the
+    request, or the orchestrator (correctly) refuses to chain on bad data."""
+    pos = str(criteria.get("position") or "player")
+    league = str(criteria.get("league") or "the league")
+    club = criteria.get("club")
+    scope = f"at {club}" if club else f"in {league}"
+    group = "Defender" if "back" in pos or "defend" in pos else (
+        "Goalkeeper" if "keep" in pos or "gardien" in pos else (
+        "Midfielder" if "midfield" in pos or "milieu" in pos else "Attacker"))
+    return (
+        f"### 🌟 Discovery — Best {pos}s {scope}\n\n"
+        f"| # | Player | Club | Position | Age | Grade |\n"
+        f"|---|---|---|---|---:|---:|\n"
+        f"| 1 | **R. Duval** | Olympique Rivois | {group} | 20 | 71.3/100 |\n"
+        f"| 2 | M. Ferrand | FC Valmont | {group} | 21 | 68.0/100 |\n"
+        f"| 3 | K. Sorel | AS Cornouaille | {group} | 22 | 65.1/100 |\n\n"
+        "<!--STUB_OUTPUT_DISCOVER-->"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Assertion engine
+# ---------------------------------------------------------------------------
+def _check_case(case: dict, calls: list, response: str, language: str) -> list[str]:
+    """Return a list of failure reasons (empty = pass)."""
+    failures = []
+    expect = case["expect"]
+    actual_actions = [c["action"] for c in calls]
+
+    # 1. tool sequence
+    exp_actions = expect.get("actions")
+    if exp_actions is not None and actual_actions != exp_actions:
+        failures.append(f"actions: expected {exp_actions}, got {actual_actions}")
+
+    # 2. language
+    exp_lang = expect.get("language")
+    if exp_lang is not None:
+        actual = "fr" if language == "Français" else "en"
+        if actual != exp_lang:
+            failures.append(f"language: expected {exp_lang}, got {actual}")
+
+    # 3. visible outputs (finish/final semantics)
+    for marker_action in expect.get("visible", []):
+        if MARKERS[marker_action] not in response:
+            failures.append(f"output of {marker_action} missing from final answer")
+
+    # 4. no tool calls for guardrail cases
+    if expect.get("no_tools") and calls:
+        failures.append(f"expected no tool calls, got {actual_actions}")
+
+    # 5. call args
+    for action, spec in expect.get("calls", {}).items():
+        action_calls = [c for c in calls if c["action"] == action]
+        if not action_calls:
+            failures.append(f"expected a {action} call, none happened")
+            continue
+        call = action_calls[0]
+
+        if "players" in spec:
+            got = call["args"][0] if call["args"] else []
+            wanted = spec["players"]
+            if len(got) != len(wanted):
+                failures.append(f"{action} players: expected {len(wanted)} names, got {got}")
+            for want in wanted:
+                # intent matching, not string form: "Mbappe" matches
+                # "Kylian Mbappe" (the agent may expand to full names)
+                if not any(want.lower() in g.lower() or g.lower() in want.lower()
+                           for g in got):
+                    failures.append(f"{action} players: {want!r} not matched in {got}")
+
+        if "criteria" in spec:
+            got = call["args"][0] if call["args"] else {}
+            if not isinstance(got, dict):
+                failures.append(f"{action} criteria: expected dict, got {type(got).__name__}")
+                continue
+            for key, want in spec["criteria"].items():
+                if key.endswith("_contains"):
+                    real_key = key[: -len("_contains")]
+                    got_val = str(got.get(real_key) or "")
+                    if want.lower() not in got_val.lower():
+                        failures.append(f"{action} criteria.{real_key}: '{want}' not in '{got_val}'")
+                else:
+                    if got.get(key) != want:
+                        failures.append(f"{action} criteria.{key}: expected {want!r}, got {got.get(key)!r}")
+
+    return failures
+
+
+# ---------------------------------------------------------------------------
+# Runner
+# ---------------------------------------------------------------------------
+def run(filter_str: str | None = None) -> int:
+    cases = json.loads(GOLDEN.read_text())
+    if filter_str:
+        cases = [c for c in cases if filter_str.lower() in c["id"].lower()]
+
+    print(f"Agent eval suite — {len(cases)} case(s)\n" + "=" * 60)
+
+    def _run_case(case: dict) -> tuple[list[str], float]:
+        calls: list = []
+        stubber = _make_recorder(calls)
+        t0 = time.time()
+        try:
+            with patch("agents.router.analyze_player", side_effect=stubber("analyze")), \
+                 patch("agents.router.compare_players", side_effect=stubber("compare")), \
+                 patch("agents.router.similar_players", side_effect=stubber("similar")), \
+                 patch("agents.router.discover_players", side_effect=stubber("discover")):
+                from agents.router import route_query
+                response, language = route_query(case["query"])
+            failures = _check_case(case, calls, response, language)
+        except Exception as e:
+            failures = [f"EXCEPTION: {str(e)[:120]}"]
+        return failures, time.time() - t0
+
+    results = []
+    for case in cases:
+        failures, dt = _run_case(case)
+        flaky = False
+        if failures:
+            # one retry: transient API hiccups ≠ routing regressions
+            failures, dt2 = _run_case(case)
+            dt += dt2
+            flaky = not failures
+
+        status = "PASS" if not failures else "FAIL"
+        results.append((case["id"], status, failures, dt, flaky))
+        label = f"{case['id']:38s} {dt:5.1f}s" + ("  (flaky)" if flaky else "")
+        print(f"[{status}] {label}")
+        for f in failures:
+            print(f"       ↳ {f}")
+
+    passed = sum(1 for r in results if r[1] == "PASS")
+    flaky_count = sum(1 for r in results if r[4])
+    total = len(results)
+    total_time = sum(r[3] for r in results)
+    print("=" * 60)
+    print(f"{passed}/{total} passed • {flaky_count} flaky • {total_time:.0f}s total")
+    return 0 if passed == total else 1
+
+
+if __name__ == "__main__":
+    filter_str = None
+    if len(sys.argv) > 2 and sys.argv[1] == "--filter":
+        filter_str = sys.argv[2]
+    sys.exit(run(filter_str))

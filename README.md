@@ -125,6 +125,17 @@ Navigate to the **Team Builder** page (sidebar) to:
 
 ---
 
+## Agent evals
+
+The orchestrator's routing intelligence is covered by a golden-query eval suite — real LLM turns, stubbed tools (no API cost), asserting tool sequences, arguments, language, and which outputs survive into the final answer:
+
+```bash
+python evals/run_evals.py                # full suite (~30s, ~$0.01)
+python evals/run_evals.py --filter chain # subset by id
+```
+
+Run it after any prompt or model change — it catches routing regressions (dropped outputs, invented names, misrouted queries) before they reach users. Unit tests (`pytest`) cover the deterministic layers; evals cover the agent's brain.
+
 ## Deterministic vs LLM
 
 | Layer | What it does |
