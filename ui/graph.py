@@ -27,18 +27,18 @@ PALETTE = {
     "black":    "#000000"
 }
 
-# Dark theme defaults
+# Light theme defaults (clean white frontend)
 THEME = {
-    "player_line": PALETTE["sky"],
-    "player_fill": "rgba(86,180,233,0.25)",   # translucent sky blue
-    "player_marker_line": "#1F2937",          # dark gray outline for markers
+    "player_line": PALETTE["blue"],           # strong blue on white
+    "player_fill": "rgba(0,114,178,0.15)",    # translucent blue
+    "player_marker_line": "#FFFFFF",          # white outline for markers
     "threshold_line": PALETTE["vermillion"],
-    "axis_grid": "#374151",                   # muted gray grid
-    "axis_tick": "#D1D5DB",                   # light gray text
-    "font": "#F9FAFB",                        # almost white text
-    "polar_bg": "#111827",                    # near-black panel
-    "paper_bg": "#111827",                    # same as polar for seamless look
-    "legend_bg": "rgba(17,24,39,0.8)"         # semi-transparent dark box
+    "axis_grid": "#E5E7EB",                   # light gray grid
+    "axis_tick": "#6B7280",                   # gray text
+    "font": "#111827",                        # near-black text
+    "polar_bg": "#FFFFFF",                    # white panel
+    "paper_bg": "#FFFFFF",                    # seamless white
+    "legend_bg": "rgba(255,255,255,0.9)"      # semi-transparent white box
 }
 
 def _get_role_metrics(role_hint: str) -> List[str]:

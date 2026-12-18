@@ -63,6 +63,24 @@ LEAGUE_ALIASES: dict[str, tuple[int, str]] = {
 
 DEFAULT_LEAGUE = (39, "Premier League")
 
+# Multi-league scope — "les 5 grands championnats", transfer market, etc.
+BIG5_LEAGUE_IDS = [39, 140, 78, 135, 61]        # PL, La Liga, Bundesliga, Serie A, Ligue 1
+BIG5_LABEL = "Big 5 leagues"
+BIG5_ALIASES = {
+    "big 5", "big five", "big 5 leagues", "big five leagues", "top 5", "top five",
+    "5 grands championnats", "cinq grands championnats", "grands championnats",
+    "major leagues", "major european leagues", "europe", "european leagues",
+    "transfer market", "transfert", "marche des transferts", "marché des transferts",
+}
+
+
+def is_big5_scope(league_raw) -> bool:
+    """True when the league argument means the combined Big-5 pool."""
+    if not league_raw or not str(league_raw).strip():
+        return False
+    key = " ".join(str(league_raw).lower().replace(".", "").replace("-", " ").split())
+    return key in BIG5_ALIASES
+
 # ------------------------------------------------------------------
 # Club resolution
 # ------------------------------------------------------------------
@@ -252,6 +270,30 @@ def resolve_league(league_raw: Optional[str]) -> tuple[Optional[int], Optional[s
     return None, None, False
 
 
+# Ranking metrics for leaderboard queries ("meilleurs buteurs" → goals)
+_RANK_ALIASES: dict[str, set[str]] = {
+    "goals": {
+        "goals", "goal", "scorer", "scorers", "top scorer", "top scorers",
+        "goalscorer", "goalscorers", "buteur", "buteurs", "buts",
+    },
+    "assists": {
+        "assists", "assist", "passeur", "passeurs", "passes decisives",
+        "passes décisives", "top assists", "top assisters",
+    },
+}
+
+
+def _resolve_rank_by(value) -> Optional[str]:
+    """Map free-text ranking metric → 'goals' | 'assists' | None."""
+    if not value or not str(value).strip():
+        return None
+    key = " ".join(str(value).lower().replace(".", "").replace("-", " ").split())
+    for metric, aliases in _RANK_ALIASES.items():
+        if key in aliases:
+            return metric
+    return None
+
+
 def _coerce_max_age(value) -> Optional[int]:
     if value is None:
         return None
@@ -300,6 +342,7 @@ def _discover_core(
     league_defaulted: bool = False,
     club_filter: Optional[str] = None,
     club_canonical: Optional[str] = None,
+    rank_by: Optional[str] = None,
 ) -> str:
     """Rank the pool and build the shortlist markdown. Called by discover_players."""
 
@@ -388,6 +431,8 @@ def _discover_core(
             (m, float(pcts[m])) for m in pcts.sort_values(ascending=False).index[:3]
             if pcts[m] >= 70.0
         ]
+        goals_total = int((pe.get("goals") or {}).get("total") or 0)
+        assists_total = int((pe.get("goals") or {}).get("assists") or 0)
         results.append({
             "name": info.get("name", "Unknown"),
             "team": (pe.get("team") or {}).get("name", "—"),
@@ -396,9 +441,19 @@ def _discover_core(
             "minutes": int(pm.get("Minutes", 0)),
             "score": bd.final_score,
             "strengths": strengths,
+            "goals_total": goals_total,
+            "assists_total": assists_total,
         })
 
-    results.sort(key=lambda r: r["score"], reverse=True)
+    if rank_by == "goals":
+        # leaderboard: total goals first, per-90 rate as tiebreak
+        results.sort(key=lambda r: (r["goals_total"], r["minutes"] and
+                                    r["goals_total"] / r["minutes"]), reverse=True)
+    elif rank_by == "assists":
+        results.sort(key=lambda r: (r["assists_total"], r["minutes"] and
+                                    r["assists_total"] / r["minutes"]), reverse=True)
+    else:
+        results.sort(key=lambda r: r["score"], reverse=True)
     top = results[:top_n]
     pipeline_log.log(
         f"[discover] Top match: {top[0]['name']} ({top[0]['score']:.1f}/100)"
@@ -407,28 +462,51 @@ def _discover_core(
     )
 
     # ---- 4. Markdown ----
-    role_txt = role_label or _t("players", "joueurs", language)
     age_txt = f" (U{max_age})" if max_age is not None else ""
     club_display = matched_team or club_filter
-    if club_display:
+    scope_txt = f" at {club_display}" if club_display else f" in {league_name}"
+    scope_txt_fr = f" à {club_display}" if club_display else f" en {league_name}"
+
+    if rank_by == "goals":
         title = _t(
-            f"### 🌟 Discovery — Best {role_txt} at {club_display}{age_txt}",
-            f"### 🌟 Découverte — Meilleurs {role_txt} à {club_display}{age_txt}",
+            f"### ⚽ Top Scorers{scope_txt}{age_txt}",
+            f"### ⚽ Classement des buteurs{scope_txt_fr}{age_txt}",
+            language,
+        )
+        subtitle = _t(
+            f"_Top {len(top)} ranked by total goals among {len(eligible_metrics)} eligible "
+            f"players ({league_name}, {season}-{season + 1})._",
+            f"_Top {len(top)} classés par buts totaux parmi {len(eligible_metrics)} "
+            f"joueurs éligibles ({league_name}, {season}-{season + 1})._",
+            language,
+        )
+    elif rank_by == "assists":
+        title = _t(
+            f"### 🎯 Top Assists{scope_txt}{age_txt}",
+            f"### 🎯 Classement des passeurs{scope_txt_fr}{age_txt}",
+            language,
+        )
+        subtitle = _t(
+            f"_Top {len(top)} ranked by total assists among {len(eligible_metrics)} eligible "
+            f"players ({league_name}, {season}-{season + 1})._",
+            f"_Top {len(top)} classés par passes décisives totales parmi {len(eligible_metrics)} "
+            f"joueurs éligibles ({league_name}, {season}-{season + 1})._",
             language,
         )
     else:
+        role_txt = role_label or _t("players", "joueurs", language)
         title = _t(
-            f"### 🌟 Discovery — Best {role_txt} in {league_name}{age_txt}",
-            f"### 🌟 Découverte — Meilleurs {role_txt} en {league_name}{age_txt}",
+            f"### 🌟 Discovery — Best {role_txt}{scope_txt}{age_txt}",
+            f"### 🌟 Découverte — Meilleurs {role_txt}{scope_txt_fr}{age_txt}",
             language,
         )
-    subtitle = _t(
-        f"_Top {len(top)} ranked by role-fit grade against {len(eligible_metrics)} eligible "
-        f"players ({league_name}, {season}-{season + 1})._",
-        f"_Top {len(top)} classés par grade d'adéquation au poste parmi {len(eligible_metrics)} "
-        f"joueurs éligibles ({league_name}, {season}-{season + 1})._",
-        language,
-    )
+        subtitle = _t(
+            f"_Top {len(top)} ranked by role-fit grade against {len(eligible_metrics)} eligible "
+            f"players ({league_name}, {season}-{season + 1})._",
+            f"_Top {len(top)} classés par grade d'adéquation au poste parmi {len(eligible_metrics)} "
+            f"joueurs éligibles ({league_name}, {season}-{season + 1})._",
+            language,
+        )
     default_note = ""
     if league_defaulted:
         default_note = "\n" + _t(
@@ -437,23 +515,35 @@ def _discover_core(
             language,
         ) + "\n"
 
+    if rank_by:
+        metric_label = _t("Goals", "Buts", language) if rank_by == "goals" \
+            else _t("Assists", "Passes D.", language)
+        rank_col = f"| {metric_label} "
+        sep_row = "|---|---|---|---|---:|---:|---:|---:|---|"
+
+        def rank_total(r: dict) -> int:
+            return r["goals_total"] if rank_by == "goals" else r["assists_total"]
+    else:
+        rank_col = ""
+        sep_row = "|---|---|---|---|---:|---:|---:|---|"
     header_row = (
         f"| # | {_t('Player', 'Joueur', language)} "
         f"| {_t('Club', 'Club', language)} "
         f"| {_t('Position', 'Poste', language)} "
         f"| {_t('Age', 'Âge', language)} "
         f"| {_t('Minutes', 'Minutes', language)} "
+        f"{rank_col}"
         f"| {_t('Grade', 'Grade', language)} "
         f"| {_t('Standout metrics', 'Métriques clés', language)} |"
     )
-    sep_row = "|---|---|---|---|---:|---:|---:|---|"
     rows = []
     for i, r in enumerate(top, 1):
         age_str = str(r["age"]) if r["age"] else "—"
         strengths_md = " · ".join(f"{m} ({v:.0f}p)" for m, v in r["strengths"]) or "—"
+        total_cell = f"**{rank_total(r)}** | " if rank_by else ""
         rows.append(
             f"| {i} | **{r['name']}** | {r['team']} | {r['position']} "
-            f"| {age_str} | {r['minutes']} | {r['score']:.1f}/100 | {strengths_md} |"
+            f"| {age_str} | {r['minutes']} | {total_cell}{r['score']:.1f}/100 | {strengths_md} |"
         )
     table_md = "\n".join([header_row, sep_row] + rows)
 
@@ -493,6 +583,7 @@ def discover_players(
         club_raw     = criteria.get("club")
         max_age      = _coerce_max_age(criteria.get("max_age"))
         top_n        = _coerce_top_n(criteria.get("top_n"))
+        rank_by      = _resolve_rank_by(criteria.get("rank_by"))
 
         group_filter, role_hint, role_label = resolve_position(position_raw)
         league_id, league_name, league_defaulted = resolve_league(league_raw)
@@ -525,6 +616,25 @@ def discover_players(
             if rc:
                 club_canonical = rc[2]
 
+        # ---- 0. Big-5 combined scope (multi-league leaderboards) ----
+        if is_big5_scope(league_raw):
+            league_name = BIG5_LABEL
+            season = current_season()
+            pool: list[dict] = []
+            for lid in BIG5_LEAGUE_IDS:
+                pipeline_log.log(f"[discover] Fetching Big-5 pool (league id={lid})…")
+                pool.extend(get_league_players(lid, season, max_pages=POOL_MAX_PAGES))
+            if not pool:
+                raise RuntimeError(f"No pool data available for {BIG5_LABEL}.")
+            pipeline_log.log(
+                f"[discover] Big-5 combined pool: {len(pool)} players", level="success")
+            return _discover_core(
+                pool, league_name, season,
+                group_filter=group_filter, role_hint=role_hint, role_label=role_label,
+                max_age=max_age, top_n=top_n, language=language,
+                league_defaulted=False, rank_by=rank_by,
+            )
+
         if league_id is None:
             supported = ", ".join(sorted({name for _, name in LEAGUE_ALIASES.values()}))
             pipeline_log.log(f"[discover] Unknown league: '{league_raw}'", level="warning")
@@ -553,6 +663,7 @@ def discover_players(
             max_age=max_age, top_n=top_n, language=language,
             league_defaulted=league_defaulted,
             club_filter=club_raw, club_canonical=club_canonical,
+            rank_by=rank_by,
         )
 
     except Exception as e:

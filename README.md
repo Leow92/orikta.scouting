@@ -82,11 +82,16 @@ streamlit run app.py
 
 ## Usage
 
+### Chat interface
+
+The app is a chat: type your question at the bottom, reports render inside the conversation, and each answer carries its pipeline logs (collapsed) and an HTML export. Suggestion chips get you started on an empty chat; **New chat** in the sidebar clears the thread.
+
 ### Sidebar options
 
-- **Team play styles** + style influence slider
 - **Fast preview (skip LLM)** for deterministic-only mode
-- **Theme** selector (default: World Cup 2026)
+- **Verbose logs**
+- **Shortlists** — saved players from "save the top 3 to my shortlist" style queries
+- **New chat**
 
 ### Ask anything about a player or a duel
 
@@ -113,17 +118,6 @@ Compare Pedri vs Bellingham for a 4-3-3 pressing system
 - Per-90 stats table and percentile grades vs. the full league pool
 - Spider / radar chart (single or dual overlay)
 - LLM scouting report — opens by answering your question directly, backs every claim with `Metric — XXp` citations, closes with a ceiling verdict and recruitment action
-- Download as **Markdown** or **HTML**
-
----
-
-## Team Builder
-
-Navigate to the **Team Builder** page (sidebar) to:
-
-1. Pick a formation (4-3-3, 4-4-2, more soon...)
-2. Enter a player name for each slot — the app fetches their stats and computes a role-fit grade
-3. View the squad on an interactive pitch diagram with per-zone and overall team scores
 
 ---
 

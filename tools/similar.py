@@ -25,6 +25,20 @@ import utils.pipeline_log as pipeline_log
 SEPARATOR = "\n\n---\n\n"
 TOP_N = 5
 
+def _resolve_similar_leagues(league_raw: str | None) -> tuple[list[int] | None, str | None]:
+    """Map a league scope → (league_ids, display label).  None/None when the
+    scope is unrecognized (caller falls back to the target's own league)."""
+    if not league_raw or not str(league_raw).strip():
+        return None, None
+    # lazy import: discover imports similar at module level
+    from tools.discover import BIG5_LEAGUE_IDS, BIG5_LABEL, is_big5_scope, resolve_league
+    if is_big5_scope(league_raw):
+        return list(BIG5_LEAGUE_IDS), BIG5_LABEL
+    league_id, name, defaulted = resolve_league(str(league_raw))
+    if league_id and not defaulted:
+        return [league_id], name
+    return None, None
+
 # Metrics that are only meaningful for goalkeepers. Including them for outfield
 # players produces 100th-percentile artefacts (goals.conceded = 0 → rank-best).
 GK_ONLY_METRICS = {"Goals Conceded per 90", "Save %", "Saves per 90"}
@@ -134,6 +148,7 @@ def _similar_players_core(
     scout_df: "pd.DataFrame",
     language: str = "English",
     show_photo: bool = True,
+    league_label: str | None = None,
 ) -> str:
     """Compute similar players from pre-fetched data. Called by similar_players and analyze_player."""
     player_info  = player_obj.get("player") or {}
@@ -145,7 +160,7 @@ def _similar_players_core(
     if not entry:
         return f"⚠️ No statistics available for {full_name}."
 
-    league_name = (entry.get("league") or {}).get("name", "Unknown")
+    league_name = league_label or (entry.get("league") or {}).get("name", "Unknown")
     is_gk = position_str == "Goalkeeper"
 
     # ---- 1. Build eligible pool (same position, 450+ min) ----
@@ -250,11 +265,18 @@ def _similar_players_core(
         f"### 🔍 Joueurs similaires — {full_name} · {role_label}",
         language,
     )
-    subtitle = _t(
-        f"_Top {TOP_N} most statistically similar players in the same league pool ({league_name})._",
-        f"_Top {TOP_N} joueurs statistiquement les plus proches dans le même pool ({league_name})._",
-        language,
-    )
+    if league_label:
+        subtitle = _t(
+            f"_Top {TOP_N} most statistically similar players in the {league_name} pool._",
+            f"_Top {TOP_N} joueurs statistiquement les plus proches dans le pool {league_name}._",
+            language,
+        )
+    else:
+        subtitle = _t(
+            f"_Top {TOP_N} most statistically similar players in the same league pool ({league_name})._",
+            f"_Top {TOP_N} joueurs statistiquement les plus proches dans le même pool ({league_name})._",
+            language,
+        )
 
     header_row = (
         f"| # | {_t('Player', 'Joueur', language)} "
@@ -299,10 +321,13 @@ def similar_players(
     skip_llm: bool = False,
     user_query: str = "",
     show_photo: bool = True,
+    league: str | None = None,
 ) -> str:
     """
-    Find the TOP_N most statistically similar players to the target
-    in the same league pool. Returns a markdown string.
+    Find the TOP_N most statistically similar players to the target.
+    Pool defaults to the target's own league; `league` scopes it to a
+    specific competition ("Ligue 1") or "Big 5" (replacement-market queries).
+    Returns a markdown string.
     """
     try:
         assert isinstance(players, list) and len(players) >= 1
@@ -336,15 +361,30 @@ def similar_players(
         league_id   = (entry.get("league") or {}).get("id")
         league_name = (entry.get("league") or {}).get("name", "Unknown")
 
-        # ---- 2. Fetch league pool ----
+        # ---- 2. Fetch pool (scoped league if requested, else the target's) ----
+        league_label = None
         pool: list[dict] = []
-        if league_id:
+        scope_ids, scope_label = _resolve_similar_leagues(league)
+        if scope_ids:
+            league_label = scope_label
+            for lid in scope_ids:
+                pipeline_log.log(f"[similar] Fetching scoped pool (id={lid})…")
+                pool.extend(get_league_players(lid, season, max_pages=50))
+            pipeline_log.log(
+                f"[similar] Scoped pool: {len(pool)} players from {scope_label}", level="success")
+        elif league:
+            pipeline_log.log(
+                f"[similar] League scope '{league}' unrecognized — using {league_name}", level="warning")
+        if not pool and league_id:
             pipeline_log.log(f"[similar] Fetching pool: {league_name} (id={league_id})…")
             pool = get_league_players(league_id, season, max_pages=50)
             pipeline_log.log(f"[similar] Pool size: {len(pool)} players", level="success")
 
         scout_df = build_scout_df(player_obj, pool, position_filter=position_str)
-        return _similar_players_core(player_obj, pool, scout_df, language=language, show_photo=show_photo)
+        return _similar_players_core(
+            player_obj, pool, scout_df,
+            language=language, show_photo=show_photo, league_label=league_label,
+        )
 
     except Exception as e:
         pipeline_log.log(f"[similar] Unhandled error: {e}", level="error")

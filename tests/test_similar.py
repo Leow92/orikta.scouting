@@ -18,6 +18,8 @@ from tools.similar import (
     _precompute_pool_arrays,
     _pct_from_arrays,
     _shared_strengths,
+    _resolve_similar_leagues,
+    similar_players,
     GK_ONLY_METRICS,
 )
 from utils.percentile_engine import stats_entry_to_per90, MIN_POOL_MINUTES
@@ -430,3 +432,90 @@ class TestLowMinutesFiltering:
         for entry in [STRIKER_A, STRIKER_B, WINGER, WINGER_B,
                       PLAYMAKER, BOX_TO_BOX, CENTER_BACK, GK_A]:
             assert _per90(entry).get("Minutes", 0) >= MIN_POOL_MINUTES
+
+
+# ===========================================================================
+# League scoping — "who plays like X in Ligue 1?" / replacement queries
+# ===========================================================================
+from unittest.mock import patch
+
+
+def _pl_target() -> dict:
+    """Target playing in the Premier League (league id 39)."""
+    obj = _entry(2000, 0.5, 0.3, 2.0, 1.5, 0.8, 0.6, position="Midfielder")
+    obj["player"] = {"id": 1, "name": "R. Cherki", "position": "Midfielder"}
+    obj["statistics"][0]["league"] = {"id": 39, "name": "Premier League"}
+    return obj
+
+
+class TestLeagueScoping:
+
+    def test_big5_alias_resolves_to_five_leagues(self):
+        ids, label = _resolve_similar_leagues("Big 5")
+        assert ids == [39, 140, 78, 135, 61]
+        assert label == "Big 5 leagues"
+
+    def test_french_big5_alias(self):
+        ids, _ = _resolve_similar_leagues("5 grands championnats")
+        assert ids == [39, 140, 78, 135, 61]
+
+    def test_transfer_market_alias(self):
+        ids, _ = _resolve_similar_leagues("marché des transferts")
+        assert len(ids) == 5
+
+    def test_named_league_resolves(self):
+        ids, label = _resolve_similar_leagues("Ligue 1")
+        assert ids == [61]
+        assert label == "Ligue 1"
+
+    def test_unrecognized_scope_returns_none(self):
+        assert _resolve_similar_leagues("some unknown competition xyz") == (None, None)
+
+    def test_no_scope_returns_none(self):
+        assert _resolve_similar_leagues(None) == (None, None)
+
+    _SCOUT_DF = pd.DataFrame(
+        {"Per90": [0.5, 1.5, 75.0], "Percentile": [60.0, 55.0, 70.0]},
+        index=["Goals per 90", "Key Passes per 90", "Pass Completion %"],
+    )
+
+    def _run_similar(self, league, pool):
+        target = _pl_target()
+        with patch("tools.similar.search_player", return_value=[target]), \
+             patch("tools.similar.pick_best_player", return_value=target), \
+             patch("tools.similar.get_league_players", return_value=pool) as mock_pool, \
+             patch("tools.similar.build_scout_df", return_value=self._SCOUT_DF):
+            out = similar_players(["Cherki"], league=league)
+        return out, mock_pool
+
+    def test_scoped_league_pool_overrides_target_league(self):
+        """Target plays in the PL; league='Ligue 1' must pool Ligue 1 (61)."""
+        pool = [_entry(1800, 0.4, 0.3, 1.8, 1.4, 0.7, 0.5, position="Midfielder")]
+        out, mock_pool = self._run_similar("Ligue 1", pool)
+
+        fetched = [c.args[0] for c in mock_pool.call_args_list]
+        assert fetched == [61], f"expected only Ligue 1 (61) fetch, got {fetched}"
+        assert "Ligue 1 pool" in out
+
+    def test_big5_scope_fetches_all_five(self):
+        pool = [_entry(1800, 0.4, 0.3, 1.8, 1.4, 0.7, 0.5, position="Midfielder")]
+        out, mock_pool = self._run_similar("Big 5", pool)
+
+        fetched = sorted(c.args[0] for c in mock_pool.call_args_list)
+        assert fetched == [39, 61, 78, 135, 140]
+        assert "Big 5 leagues pool" in out
+
+    def test_no_scope_uses_target_league(self):
+        pool = [_entry(1800, 0.4, 0.3, 1.8, 1.4, 0.7, 0.5, position="Midfielder")]
+        out, mock_pool = self._run_similar(None, pool)
+
+        fetched = [c.args[0] for c in mock_pool.call_args_list]
+        assert fetched == [39], "unscoped search must pool the target's league"
+        assert "same league pool (Premier League)" in out
+
+    def test_unrecognized_scope_falls_back_to_target_league(self):
+        pool = [_entry(1800, 0.4, 0.3, 1.8, 1.4, 0.7, 0.5, position="Midfielder")]
+        out, mock_pool = self._run_similar("some unknown competition xyz", pool)
+
+        fetched = [c.args[0] for c in mock_pool.call_args_list]
+        assert fetched == [39], "unrecognized scope must degrade to the target's league"

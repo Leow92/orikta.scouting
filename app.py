@@ -16,7 +16,7 @@ _LEVEL_ICON = {
 
 # -------- Page config & theme --------
 st.set_page_config(
-    page_title="orikta.scouting — Single Player",
+    page_title="orikta.scouting — Scouting Chat",
     page_icon="⚽",
     layout="wide",
 )
@@ -39,36 +39,189 @@ with st.sidebar:
     verbose = st.toggle("Verbose logs", value=st.session_state.get("_orikta_verbose", False))
 
     st.markdown("---")
-    clear_hist = st.button("Clear history")
+    new_chat = st.button("New chat")
 
-# Clear history if requested
-if clear_hist:
-    st.session_state.history = []
-    st.session_state.selected_history_index = 0
+# -------- Session State: conversation --------
+# messages = [{"role": "user"|"assistant", "content": str, ...meta}]
+# Migrate the legacy single-report history into a conversation on first load.
+if "messages" not in st.session_state:
+    msgs = []
+    for h in reversed(st.session_state.get("history", [])):
+        msgs.append({"role": "user", "content": h.get("prompt", "")})
+        msgs.append({
+            "role": "assistant", "content": h.get("response", ""),
+            "elapsed": h.get("elapsed"), "skip_llm": h.get("skip_llm"),
+            "logs": h.get("logs", []),
+        })
+    st.session_state.messages = msgs
+
+if new_chat:
+    st.session_state.messages = []
+    st.session_state.pop("history", None)   # legacy key
+    st.rerun()
 
 # -------- Header --------
 st.markdown("# orikta.scouting")
 st.caption("Tactical scouting, analyse or compare any player(s).")
 
-# -------- Session State init --------
-st.session_state.setdefault("history", [])
-st.session_state.setdefault("last_prompt", "")
-st.session_state.setdefault("selected_history_index", 0)
+# -------- Report rendering helpers --------
+def display_report(report_md: str):
+    START = "<!--PLOTLY_START-->"
+    END = "<!--PLOTLY_END-->"
+    if START in report_md and END in report_md:
+        pre, rest = report_md.split(START, 1)
+        plotly_html, post = rest.split(END, 1)
 
-# -------- Input form --------
-with st.form(key="query_form", clear_on_submit=False):
-    user_input = st.text_input(
-        "💬 Ask your question",
-        key="input",
-        placeholder="e.g. Is Bellingham good for a CL side? • Compare Mbappe vs Yamal",
-        label_visibility="collapsed",
+        if pre.strip():
+            st.markdown(pre, unsafe_allow_html=True)
+        st.components.v1.html(plotly_html, height=520, scrolling=False)
+        if post.strip():
+            st.markdown(post, unsafe_allow_html=True)
+        return
+
+    s = report_md
+    start = s.find('<div id="')
+    if start != -1:
+        first_close = s.find('</script>', start)
+        second_close = s.find('</script>', first_close + 9) if first_close != -1 else -1
+        end = (second_close + 9) if second_close != -1 else (first_close + 9 if first_close != -1 else -1)
+        if end != -1:
+            st.markdown(s[:start], unsafe_allow_html=True)
+            st.components.v1.html(s[start:end], height=520, scrolling=False)
+            st.markdown(s[end:], unsafe_allow_html=True)
+            return
+
+    st.markdown(report_md, unsafe_allow_html=True)
+
+def _logs_code(logs) -> str:
+    return "\n".join(
+        f"[+{e.elapsed:>6.2f}s] {_LEVEL_ICON.get(e.level, 'ℹ️')}  {e.message}"
+        for e in logs
     )
-    submitted = st.form_submit_button("Generate", type="primary", use_container_width=True)
+
+# -------- Assistant message (rendered from state on every rerun) --------
+def _render_assistant(msg: dict, key: str):
+    with st.chat_message("assistant", avatar="⚽"):
+        display_report(msg["content"])
+        mode = "Fast" if msg.get("skip_llm") else "Full"
+        if msg.get("elapsed"):
+            st.caption(f"⏱️ {msg['elapsed']:.1f}s • {mode}")
+        logs = msg.get("logs") or []
+        if logs:
+            with st.expander("🪵 Pipeline logs", expanded=False):
+                st.code(_logs_code(logs), language=None)
+
+# -------- Conversation --------
+for i, msg in enumerate(st.session_state.messages):
+    if msg["role"] == "user":
+        with st.chat_message("user"):
+            st.markdown(msg["content"])
+    else:
+        _render_assistant(msg, key=f"m{i}")
+
+# -------- Empty state: greeting + suggestion chips --------
+SUGGESTIONS = [
+    "Désiré Doué est blessé, qui peut le remplacer en Ligue 1 ?",
+    "Compare Mbappe et Yamal, qui fait une meilleure saison ?",
+    "Trouve les 5 meilleurs defenseurs centraux de Premier League",
+    "Qui sont les 10 meilleurs buteurs des 5 grands championnats ?",
+]
+
+if not st.session_state.messages:
+    st.markdown("### 👋 Ask anything about players")
+    st.caption("Analysis • Comparisons • Discovery • Trends • Shortlists — grounded in live data.")
+    cols = st.columns(3)
+    for i, s in enumerate(SUGGESTIONS):
+        if cols[i % 3].button(s, key=f"sugg_{i}", use_container_width=True):
+            st.session_state["_pending_prompt"] = s
+
+# -------- Chat input (pinned to the bottom by Streamlit) --------
+prompt = st.chat_input("Ask anything — e.g. Is Bellingham good for a CL side?")
+_pending = st.session_state.pop("_pending_prompt", None)
+if _pending:
+    prompt = _pending
+
+# Footer inside the bottom block — renders BELOW the pinned chat bar
+# (st.chat_input enqueues itself into the bottom container; st._bottom is
+# private API, so fall back to the main flow if it ever disappears).
+try:
+    with st._bottom:
+        footer_brand()
+except AttributeError:
+    footer_brand()
+
+# -------- Generation --------
+def _push_live_logs(thinking_slot, log_slot, entries):
+    thinking_slot.markdown(_thinking_line(entries))
+    log_slot.code(_logs_code(entries), language=None)
+
+if prompt:
+    st.session_state["_scroll_to_bottom"] = True
+
+    # user message — live now, persisted for future reruns
+    with st.chat_message("user"):
+        st.markdown(prompt)
+    st.session_state.messages.append({"role": "user", "content": prompt})
+
+    with st.chat_message("assistant", avatar="⚽"):
+        response, elapsed = None, 0.0
+        with st.status("🔎 Building report…", expanded=True) as status:
+            # live progress only — the answer itself renders BELOW the status,
+            # directly in the chat; logs stay collapsed inside the status
+            _thinking_slot = st.empty()
+            _thinking_slot.markdown("⚙️ **Orikta** — starting…")
+            with st.expander("🪵 Pipeline logs", expanded=verbose):
+                _log_slot = st.empty()
+            t0 = time.time()
+            pipeline_log.reset()
+            pipeline_log.set_ui_callback(lambda entries: _push_live_logs(_thinking_slot, _log_slot, entries))
+            try:
+                response, _ = route_query(prompt, skip_llm=fast_preview)
+                elapsed = time.time() - t0
+                pipeline_log.set_ui_callback(None)
+                _thinking_slot.markdown(f"✅ **Done** — report ready in {elapsed:.1f}s")
+                status.update(
+                    label=f"✅ Report ready — {elapsed:.1f}s",
+                    state="complete", expanded=verbose,
+                )
+            except Exception as e:
+                pipeline_log.set_ui_callback(None)
+                _thinking_slot.markdown("❌ **Failed** — see the logs below")
+                status.update(label="❌ Generation failed", state="error", expanded=True)
+                response = f"⚠️ Error: {e}"
+                st.session_state.messages.append({
+                    "role": "assistant", "content": response,
+                    "logs": pipeline_log.get_logs(),
+                })
+
+        # the answer — rendered directly in the chat, never inside the dropdown
+        display_report(response)
+        if elapsed:
+            st.caption(f"⏱️ {elapsed:.1f}s • {'Fast' if fast_preview else 'Full'}")
+        if not str(response).startswith("⚠️"):
+            st.session_state.messages.append({
+                "role": "assistant", "content": response,
+                "elapsed": elapsed, "skip_llm": fast_preview,
+                "logs": pipeline_log.get_logs(),
+            })
+
+# -------- Auto-scroll on new message (Claude-style: only when a message arrives) --------
+if st.session_state.pop("_scroll_to_bottom", False):
+    st.components.v1.html("""
+    <script>
+    (function() {
+        var par = window.parent;
+        var el = par.document.querySelector('[data-testid="stAppViewContainer"]')
+              || par.document.querySelector('section.main');
+        if (el) el.scrollTop = el.scrollHeight;
+    })();
+    </script>
+    """, height=0)
 
 # -------- Typewriter placeholder animation --------
 # st.markdown does not execute <script> tags (inserted via innerHTML).
 # st.components.v1.html() runs in a real iframe; window.parent gives us the
-# Streamlit page DOM where the actual text input lives.
+# Streamlit page DOM where the chat input lives.
 st.components.v1.html("""
 <script>
 (function() {
@@ -95,7 +248,7 @@ st.components.v1.html("""
     var qi = 0, ci = 0, del = false, inp = null;
 
     function find() {
-        return par.document.querySelector('[data-testid="stTextInput"] input');
+        return par.document.querySelector('[data-testid="stChatInput"] textarea');
     }
 
     function tick() {
@@ -132,73 +285,6 @@ st.components.v1.html("""
 </script>
 """, height=0)
 
-# -------- Run pipeline on submit --------
-_generation_run = False
-
-def _push_live_logs(entries):
-    _thinking_slot.markdown(_thinking_line(entries))
-    lines = [
-        f"[+{e.elapsed:>6.2f}s] {_LEVEL_ICON.get(e.level, 'ℹ️')}  {e.message}"
-        for e in entries
-    ]
-    _log_slot.code("\n".join(lines), language=None)
-
-if submitted and user_input and user_input != st.session_state.last_prompt:
-    st.session_state.last_prompt = user_input
-    st.session_state["_orikta_fast_preview"] = fast_preview
-    st.session_state["_orikta_verbose"] = verbose
-    _generation_run = True
-
-    with st.status("🔎 Building report…", expanded=True) as _status:
-        _thinking_slot = st.empty()
-        _thinking_slot.markdown("⚙️ **Orikta** — starting…")
-        with st.expander("🪵 Pipeline logs", expanded=verbose):
-            _log_slot = st.empty()
-        t0 = time.time()
-        pipeline_log.reset()
-        pipeline_log.set_ui_callback(_push_live_logs)
-        try:
-            response, _ = route_query(user_input, skip_llm=fast_preview)
-            elapsed = time.time() - t0
-            pipeline_log.set_ui_callback(None)
-            _thinking_slot.markdown(f"✅ **Done** — report ready in {elapsed:.1f}s")
-
-            st.session_state.history.insert(0, {
-                "prompt": user_input,
-                "response": response,
-                "elapsed": elapsed,
-                "skip_llm": fast_preview,
-                "logs": pipeline_log.get_logs(),
-            })
-            st.session_state.selected_history_index = 0
-            _status.update(label="✅ Report ready", state="complete", expanded=verbose)
-        except Exception as e:
-            pipeline_log.set_ui_callback(None)
-            _thinking_slot.markdown("❌ **Failed** — see the logs below")
-            st.session_state.history.insert(0, {
-                "prompt": user_input,
-                "response": f"⚠️ Error: {e}",
-                "logs": pipeline_log.get_logs(),
-            })
-            st.session_state.selected_history_index = 0
-            _status.update(label="❌ Generation failed", state="error", expanded=True)
-
-# -------- Sidebar: History --------
-with st.sidebar:
-    st.markdown("### 🕓 Prompt History")
-    if st.session_state.history:
-        prompt_options = [f"{i+1}. {h['prompt']}" for i, h in enumerate(st.session_state.history)]
-        sel = st.selectbox(
-            "Prompt History",
-            options=prompt_options,
-            index=st.session_state.selected_history_index,
-            key="history_selector",
-            label_visibility="collapsed",
-        )
-        st.session_state.selected_history_index = prompt_options.index(sel)
-    else:
-        st.info("No history yet.")
-
 # -------- Sidebar: Shortlists (read-only view of saved players) --------
 with st.sidebar:
     st.markdown("### 📌 Shortlists")
@@ -209,96 +295,3 @@ with st.sidebar:
                 st.markdown("\n".join(f"{i}. **{p}**" for i, p in enumerate(players, 1)))
     else:
         st.caption("No saved players yet — try \"save the top 3 to my shortlist\".")
-
-def display_pipeline_logs(logs, expanded: bool = False) -> None:
-    if not logs:
-        return
-    with st.expander("🪵 Pipeline logs", expanded=expanded):
-        lines = [
-            f"[+{e.elapsed:>6.2f}s] {_LEVEL_ICON.get(e.level, 'ℹ️')}  {e.message}"
-            for e in logs
-        ]
-        st.code("\n".join(lines), language=None)
-
-def display_report(report_md: str):
-    START = "<!--PLOTLY_START-->"
-    END = "<!--PLOTLY_END-->"
-    if START in report_md and END in report_md:
-        pre, rest = report_md.split(START, 1)
-        plotly_html, post = rest.split(END, 1)
-
-        if pre.strip():
-            st.markdown(pre, unsafe_allow_html=True)
-        st.components.v1.html(plotly_html, height=520, scrolling=False)
-        if post.strip():
-            st.markdown(post, unsafe_allow_html=True)
-        return
-
-    s = report_md
-    start = s.find('<div id="')
-    if start != -1:
-        first_close = s.find('</script>', start)
-        second_close = s.find('</script>', first_close + 9) if first_close != -1 else -1
-        end = (second_close + 9) if second_close != -1 else (first_close + 9 if first_close != -1 else -1)
-        if end != -1:
-            st.markdown(s[:start], unsafe_allow_html=True)
-            st.components.v1.html(s[start:end], height=520, scrolling=False)
-            st.markdown(s[end:], unsafe_allow_html=True)
-            return
-
-    st.markdown(report_md, unsafe_allow_html=True)
-
-def md_to_html(md_text: str, title: str = "orikta Report") -> str:
-    try:
-        import markdown
-        parts = md_text.split('<html>', 1)
-        body_start = markdown.markdown(parts[0], extensions=["tables", "fenced_code"])
-        if len(parts) > 1:
-            body = '<html>' + parts[1]
-        else:
-            body = body_start
-    except Exception:
-        body = f"<pre>{md_text}</pre>"
-
-    css = """
-    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;line-height:1.55;padding:24px;color:#111}
-    table{border-collapse:collapse;width:100%}
-    th,td{border:1px solid #ddd;padding:6px;text-align:left}
-    th{background:#f8fafc;color:#111;font-weight:600}
-    h1,h2,h3{margin-top:1.2em}
-    code,pre{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace}
-    """
-    return f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title><style>{css}</style></head><body>{body}</body></html>"
-
-# -------- Main Display --------
-if st.session_state.history:
-    chosen = st.session_state.history[st.session_state.selected_history_index]
-
-    if not _generation_run:
-        display_pipeline_logs(chosen.get("logs", []), expanded=verbose)
-
-    display_report(chosen["response"])
-
-    mode = "Fast" if chosen.get("skip_llm") else "Full"
-    st.caption(
-        f"⏱️ Generated in {chosen.get('elapsed', 0.0):.1f}s • Mode: {mode}"
-    )
-
-    st.divider()
-    st.markdown("#### ⬇️ Download the Report")
-
-    def _slugify(s: str) -> str:
-        return "".join(c.lower() if c.isalnum() else "-" for c in s).strip("-")[:80] or "report"
-
-    fname_base = _slugify(chosen["prompt"])
-
-    html_bytes = md_to_html(chosen["response"], title="orikta — Scouting Report").encode("utf-8")
-    st.download_button(
-        "HTML",
-        data=html_bytes,
-        file_name=f"{fname_base}.html",
-        mime="text/html",
-        use_container_width=True,
-    )
-
-footer_brand()

@@ -27,6 +27,8 @@ GOLDEN = EVALS_DIR / "golden_queries.json"
 # repo root on sys.path so `agents`, `tools`, `utils` import cleanly
 sys.path.insert(0, str(EVALS_DIR.parent))
 
+from tools.similar import _resolve_similar_leagues
+
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — realistic enough for the orchestrator to plan
 # over (names to extract from observations), with markers to check which
@@ -185,6 +187,17 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
                 if not any(want.lower() in g.lower() or g.lower() in want.lower()
                            for g in got):
                     failures.append(f"{action} players: {want!r} not matched in {got}")
+
+        # league scope (similar tool): intent-matched through the resolver —
+        # "Big 5", "5 grands championnats", "transfer market" all mean the
+        # same five league ids
+        if "league" in spec:
+            got_ids, _ = _resolve_similar_leagues(call["kwargs"].get("league"))
+            want_ids, _ = _resolve_similar_leagues(spec["league"])
+            if got_ids != want_ids:
+                failures.append(
+                    f"{action} league: expected {spec['league']!r} ({want_ids}), "
+                    f"got {call['kwargs'].get('league')!r} ({got_ids})")
 
         if "operation" in spec:
             got_op = call["args"][0] if call["args"] else call["kwargs"].get("operation")

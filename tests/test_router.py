@@ -109,6 +109,16 @@ class TestSingleToolDispatch:
         assert args[0] == ["Bellingham"]
         assert response == "twins"
 
+    def test_similar_league_scope_forwarded(self):
+        """'who plays like X in Ligue 1?' → the league argument reaches the tool."""
+        turns = [_turn("similar", {"players": ["Cherki"], "league": "Ligue 1"}, finish=True)]
+        with patch("agents.router.similar_players", return_value="LIST") as mock:
+            response, _ = _route("Who plays like Cherki in Ligue 1?", turns)
+
+        _, kwargs = mock.call_args
+        assert kwargs["league"] == "Ligue 1"
+        assert response == "LIST"
+
     def test_discover_finish_true(self):
         criteria = {"position": "left-back", "league": "Ligue 1", "max_age": 21, "top_n": 5}
         with patch("agents.router.discover_players", return_value="shortlist") as mock:

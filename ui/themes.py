@@ -2,7 +2,7 @@
 """Visual themes for orikta.scouting injected via st.markdown CSS."""
 
 def get_theme_css() -> str:
-    return f"<style>{_WORLDCUP}</style>"
+    return f"<style>{_MINIMAL}</style>"
 
 _CREATIVE_TITLE = """
 [data-testid="stMarkdownContainer"] h1 {
@@ -23,7 +23,8 @@ hr { border: none; border-top: 1px solid var(--orikta-border, #e5e7eb); margin: 
 .stMarkdown th, .stMarkdown td { padding: 6px; border: 1px solid var(--orikta-border, #e5e7eb); }
 .stMarkdown th { background: var(--orikta-th-bg, #f8fafc); color: var(--orikta-th-text, #111); font-weight: 600; }
 /* Placeholder visible on both light and dark input backgrounds */
-[data-testid="stTextInput"] input::placeholder {
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stChatInput"] textarea::placeholder {
     color: var(--orikta-placeholder, rgba(100, 116, 139, 0.75)) !important;
     opacity: 1 !important;
 }
@@ -146,6 +147,91 @@ _LIGHT = _BASE + _CREATIVE_TITLE + """
 }
 """
 
+# ── Minimal White ────────────────────────────────────────────────────────────
+_MINIMAL = _BASE + """
+:root {
+    --orikta-border:   #e5e7eb;
+    --orikta-th-bg:    #f8fafc;
+    --orikta-th-text:  #111827;
+    --orikta-caption:  #6b7280;
+}
+/* Clean white shells */
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stAppViewContainer"] > .main,
+section[data-testid="stSidebar"],
+[data-testid="stSidebarContent"] {
+    background-color: #ffffff !important;
+}
+section[data-testid="stSidebar"] { border-right: 1px solid #e5e7eb !important; }
+header[data-testid="stHeader"] { background: #ffffff !important; }
+/* Accent — pitch green, used sparingly */
+[data-testid="baseButton-primary"],
+.stFormSubmitButton > button {
+    background-color: #059669 !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+[data-testid="baseButton-secondary"],
+[data-testid="baseButton-secondaryFormSubmit"] {
+    background-color: #ffffff !important;
+    color: #374151 !important;
+    border: 1px solid #d1d5db !important;
+}
+/* Typography — dark, sharp, readable everywhere */
+h1, h2, h3 { color: #111827 !important; }
+h4, h5, h6 { color: #374151 !important; }
+.stMarkdown p, .stMarkdown li, .stMarkdown td,
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stMarkdownContainer"] span:not(.stBadge),
+[data-testid="stChatMessageContent"] p,
+[data-testid="stChatMessageContent"] li,
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] span:not(.stBadge),
+label { color: #1f2937 !important; }
+.stCaption, [data-testid="stCaptionContainer"] { color: #6b7280 !important; }
+[data-testid="stExpander"] summary { color: #374151 !important; }
+[data-testid="stExpander"] p,
+[data-testid="stExpander"] li { color: #1f2937 !important; }
+.stMarkdown th { color: #111827 !important; }
+pre, code { color: #1f2937 !important; }
+
+/* Inputs — white with a soft green focus */
+.stTextInput input,
+[data-testid="stTextInput"] input {
+    background-color: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #d1d5db !important;
+}
+[data-testid="stTextInput"] input:focus {
+    border-color: #059669 !important;
+    box-shadow: 0 0 0 2px rgba(5,150,105,0.15) !important;
+}
+/* Chat bar — minimal: no container chrome, one clean rounded field */
+[data-testid="stChatInput"],
+[data-testid="stChatInput"] > div {
+    border: none !important;
+    background-color: transparent !important;
+}
+[data-testid="stChatInput"] { padding-top: 0 !important; }
+[data-testid="stChatInputFileUploadButton"] { display: none !important; }
+[data-testid="stChatInput"] textarea {
+    background-color: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #e5e7eb !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 3px rgba(17, 24, 39, 0.06) !important;
+    padding: 12px 16px !important;
+}
+[data-testid="stChatInput"] textarea:focus {
+    border-color: #059669 !important;
+    box-shadow: 0 0 0 2px rgba(5,150,105,0.12) !important;
+}
+"""
+
 # ── World Cup 2026 ───────────────────────────────────────────────────────────
 _WORLDCUP = _BASE + _CREATIVE_TITLE + """
 :root {
@@ -218,6 +304,20 @@ label { color: #93c5fd !important; }
 }
 .stTextInput input::placeholder,
 [data-testid="stTextInput"] input::placeholder {
+    color: rgba(147, 197, 253, 0.55) !important;
+    opacity: 1 !important;
+}
+/* Chat input */
+[data-testid="stChatInput"] textarea {
+    background-color: #001a4d !important;
+    color: #ffffff !important;
+    border: 1px solid #1e3a6e !important;
+}
+[data-testid="stChatInput"] textarea:focus {
+    border-color: #FFD700 !important;
+    box-shadow: 0 0 0 2px rgba(255,215,0,0.25) !important;
+}
+[data-testid="stChatInput"] textarea::placeholder {
     color: rgba(147, 197, 253, 0.55) !important;
     opacity: 1 !important;
 }

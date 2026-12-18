@@ -527,3 +527,143 @@ class TestDiscoverCore:
             max_age=None, top_n=5, league_defaulted=True,
         )
         assert "defaulting to the Premier League" in md
+
+
+# ---------------------------------------------------------------------------
+# Leaderboard ranking — "meilleurs buteurs" (rank_by goals / assists)
+# ---------------------------------------------------------------------------
+from tools.discover import _resolve_rank_by
+
+
+class TestResolveRankBy:
+
+    def test_goals_aliases(self):
+        assert _resolve_rank_by("goals") == "goals"
+        assert _resolve_rank_by("buteurs") == "goals"
+        assert _resolve_rank_by("top scorers") == "goals"
+
+    def test_assists_aliases(self):
+        assert _resolve_rank_by("assists") == "assists"
+        assert _resolve_rank_by("passeurs") == "assists"
+
+    def test_none_and_unknown(self):
+        assert _resolve_rank_by(None) is None
+        assert _resolve_rank_by("") is None
+        assert _resolve_rank_by("vibes") is None
+
+
+class TestLeaderboardRanking:
+
+    def test_goals_leaderboard_ranks_by_total_goals(self):
+        """The top scorer by TOTAL goals must head the list, even when his
+        role-fit grade is lower than a per-90 monster's."""
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter=None, role_hint=None, role_label=None,
+            max_age=None, top_n=3, rank_by="goals",
+        )
+        # Elite Striker: 0.85 goals/90 × 2700 min = 26 goals — pool leader,
+        # must be the FIRST row even though Veteran Striker grades higher
+        # on some per-90 metrics
+        data_rows = [l for l in md.splitlines() if l.startswith("| 1 |")]
+        assert data_rows and "Elite Striker" in data_rows[0]
+        assert "**26**" in data_rows[0], "total goals must be displayed in the row"
+
+    def test_goals_leaderboard_title_and_column(self):
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter=None, role_hint=None, role_label=None,
+            max_age=None, top_n=3, rank_by="goals",
+        )
+        assert "Top Scorers in Premier League" in md
+        assert "ranked by total goals" in md
+        assert "| Goals |" in md
+
+    def test_goals_leaderboard_french(self):
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter=None, role_hint=None, role_label=None,
+            max_age=None, top_n=3, rank_by="goals", language="Français",
+        )
+        assert "Classement des buteurs" in md
+        assert "| Buts |" in md
+
+    def test_assists_leaderboard(self):
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter=None, role_hint=None, role_label=None,
+            max_age=None, top_n=3, rank_by="assists",
+        )
+        # Winger One: 0.45 assists/90 × 2500 min = 12 assists — pool leader
+        first_row = next(line for line in md.splitlines() if "Winger One" in line)
+        assert "**12**" in first_row
+        assert "| Assists |" in md
+
+    def test_default_ranking_unchanged_without_rank_by(self):
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter=None, role_hint=None, role_label=None,
+            max_age=None, top_n=3,
+        )
+        assert "| Goals |" not in md
+        assert "ranked by role-fit grade" in md
+
+    def test_leaderboard_ignores_position_grade_ordering(self):
+        """A midfielder can top a goals leaderboard — grade ranking must not
+        leak into the order."""
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter=None, role_hint=None, role_label=None,
+            max_age=None, top_n=10, rank_by="goals",
+        )
+        lines = [l for l in md.splitlines() if l.startswith("| ") and "**" in l]
+        names = [l.split("|")[2].strip("* ") for l in lines]
+        # Elite Striker (25 goals) must be first; Playmaker (3 goals) must be
+        # behind every attacker with more goals
+        assert names[0] == "Elite Striker"
+        assert names.index("Playmaker") > names.index("Young Striker")
+
+
+# ---------------------------------------------------------------------------
+# Big-5 combined scope — multi-league leaderboards
+# ---------------------------------------------------------------------------
+from unittest.mock import patch as _patch
+from tools.discover import is_big5_scope, discover_players, BIG5_LEAGUE_IDS
+
+
+class TestBig5Scope:
+
+    def test_aliases(self):
+        assert is_big5_scope("Big 5")
+        assert is_big5_scope("5 grands championnats")
+        assert is_big5_scope("marché des transferts")
+        assert not is_big5_scope("Ligue 1")
+        assert not is_big5_scope(None)
+
+    def test_discover_big5_fetches_all_five_pools(self):
+        """league='Big 5' must pool all five leagues and rank across them."""
+        from unittest.mock import patch
+        with patch("tools.discover.get_league_players",
+                   return_value=[_entry("Big5 Scorer", 2000, "Attacker", age=25,
+                                        goals=1.0)]) as mock_pool:
+            md = discover_players({"league": "Big 5", "rank_by": "goals", "top_n": 5})
+        fetched = sorted(c.args[0] for c in mock_pool.call_args_list)
+        assert fetched == sorted(BIG5_LEAGUE_IDS)
+        assert "Big 5 leagues" in md
+        assert "Top Scorers" in md
+
+    def test_discover_big5_leaderboard_ranks_across_leagues(self):
+        """A scorer from any of the five leagues can top the combined board."""
+        pools = {
+            39: [_entry("PL Star", 1800, "Attacker", age=24, goals=0.9)],
+            140: [_entry("LaLiga Star", 1800, "Attacker", age=24, goals=1.2)],
+            78: [_entry("Bundesliga Star", 1800, "Attacker", age=24, goals=0.5)],
+            135: [_entry("SerieA Star", 1800, "Attacker", age=24, goals=0.4)],
+            61: [_entry("Ligue1 Star", 1800, "Attacker", age=24, goals=0.3)],
+        }
+        from unittest.mock import patch
+        with patch("tools.discover.get_league_players",
+                   side_effect=lambda lid, s, max_pages=50: pools[lid]):
+            md = discover_players({"league": "Big 5", "rank_by": "goals", "top_n": 3})
+        first_row = next(l for l in md.splitlines() if l.startswith("| 1 |"))
+        assert "LaLiga Star" in first_row   # 1.2 goals/90 × 20 = 24 goals — top

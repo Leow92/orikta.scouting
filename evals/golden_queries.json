@@ -3,82 +3,162 @@
     "id": "analyze-basic",
     "query": "Analyze Bellingham",
     "expect": {
-      "actions": ["analyze"],
+      "actions": [
+        "analyze"
+      ],
       "language": "en",
-      "visible": ["analyze"],
-      "calls": { "analyze": { "players": ["Bellingham"] } }
+      "visible": [
+        "analyze"
+      ],
+      "calls": {
+        "analyze": {
+          "players": [
+            "Bellingham"
+          ]
+        }
+      }
     }
   },
   {
     "id": "analyze-french",
     "query": "Analyser Rayan Cherki",
     "expect": {
-      "actions": ["analyze"],
+      "actions": [
+        "analyze"
+      ],
       "language": "fr",
-      "visible": ["analyze"],
-      "calls": { "analyze": { "players": ["Rayan Cherki"] } }
+      "visible": [
+        "analyze"
+      ],
+      "calls": {
+        "analyze": {
+          "players": [
+            "Rayan Cherki"
+          ]
+        }
+      }
     }
   },
   {
     "id": "analyze-question-form",
     "query": "Is Bellingham good enough for a Champions League club?",
     "expect": {
-      "actions": ["analyze"],
+      "actions": [
+        "analyze"
+      ],
       "language": "en",
-      "visible": ["analyze"],
-      "calls": { "analyze": { "players": ["Bellingham"] } }
+      "visible": [
+        "analyze"
+      ],
+      "calls": {
+        "analyze": {
+          "players": [
+            "Bellingham"
+          ]
+        }
+      }
     }
   },
   {
     "id": "compare-explicit",
     "query": "Compare Mbappe vs Yamal",
     "expect": {
-      "actions": ["compare"],
+      "actions": [
+        "compare"
+      ],
       "language": "en",
-      "visible": ["compare"],
-      "calls": { "compare": { "players": ["Mbappe", "Yamal"] } }
+      "visible": [
+        "compare"
+      ],
+      "calls": {
+        "compare": {
+          "players": [
+            "Mbappe",
+            "Yamal"
+          ]
+        }
+      }
     }
   },
   {
     "id": "compare-implicit",
     "query": "Who would you pick between Bellingham and Pedri for a possession system?",
     "expect": {
-      "actions": ["compare"],
+      "actions": [
+        "compare"
+      ],
       "language": "en",
-      "visible": ["compare"],
-      "calls": { "compare": { "players": ["Bellingham", "Pedri"] } }
+      "visible": [
+        "compare"
+      ],
+      "calls": {
+        "compare": {
+          "players": [
+            "Bellingham",
+            "Pedri"
+          ]
+        }
+      }
     }
   },
   {
     "id": "similar-basic",
     "query": "Who plays like Bellingham?",
     "expect": {
-      "actions": ["similar"],
+      "actions": [
+        "similar"
+      ],
       "language": "en",
-      "visible": ["similar"],
-      "calls": { "similar": { "players": ["Bellingham"] } }
+      "visible": [
+        "similar"
+      ],
+      "calls": {
+        "similar": {
+          "players": [
+            "Bellingham"
+          ]
+        }
+      }
     }
   },
   {
     "id": "similar-french",
     "query": "Qui joue comme Rayan Cherki ?",
     "expect": {
-      "actions": ["similar"],
+      "actions": [
+        "similar"
+      ],
       "language": "fr",
-      "visible": ["similar"],
-      "calls": { "similar": { "players": ["Rayan Cherki"] } }
+      "visible": [
+        "similar"
+      ],
+      "calls": {
+        "similar": {
+          "players": [
+            "Rayan Cherki"
+          ]
+        }
+      }
     }
   },
   {
     "id": "discover-u21-leftbacks",
     "query": "Find the best U21 left-backs in Ligue 1",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "en",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
         "discover": {
-          "criteria": { "league": "Ligue 1", "max_age": 21, "position_contains": "back" }
+          "criteria": {
+            "league": "Ligue 1",
+            "max_age": 21,
+            "position_contains": "back"
+          }
         }
       }
     }
@@ -87,12 +167,20 @@
     "id": "discover-top10-gks",
     "query": "Show me the top 10 goalkeepers in Serie A",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "en",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
         "discover": {
-          "criteria": { "league": "Serie A", "top_n": 10, "position_contains": "keeper" }
+          "criteria": {
+            "league": "Serie A",
+            "top_n": 10,
+            "position_contains": "keeper"
+          }
         }
       }
     }
@@ -101,12 +189,19 @@
     "id": "discover-club-scoped-french",
     "query": "qui est le meilleur milieu de Marseille cette saison ?",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "fr",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
         "discover": {
-          "criteria": { "club_contains": "Marseille", "position_contains": "midfield" }
+          "criteria": {
+            "club_contains": "Marseille",
+            "position_contains": "midfield"
+          }
         }
       }
     }
@@ -115,12 +210,26 @@
     "id": "chain-discover-analyze-report-only",
     "query": "Find the best young striker in Ligue 1 and analyze him",
     "expect": {
-      "actions": ["discover", "analyze"],
+      "actions": [
+        "discover",
+        "analyze"
+      ],
       "language": "en",
-      "visible": ["analyze"],
+      "visible": [
+        "analyze"
+      ],
       "calls": {
-        "discover": { "criteria": { "league": "Ligue 1", "position_contains": "strik" } },
-        "analyze": { "players": ["R. Duval"] }
+        "discover": {
+          "criteria": {
+            "league": "Ligue 1",
+            "position_contains": "strik"
+          }
+        },
+        "analyze": {
+          "players": [
+            "R. Duval"
+          ]
+        }
       }
     }
   },
@@ -128,12 +237,27 @@
     "id": "chain-top10-list-preserved",
     "query": "give me the top 10 strikers of Premier League - and explain why the best one is the best",
     "expect": {
-      "actions": ["discover", "analyze"],
+      "actions": [
+        "discover",
+        "analyze"
+      ],
       "language": "en",
-      "visible": ["discover", "analyze"],
+      "visible": [
+        "discover",
+        "analyze"
+      ],
       "calls": {
-        "discover": { "criteria": { "league": "Premier League", "top_n": 10 } },
-        "analyze": { "players": ["R. Duval"] }
+        "discover": {
+          "criteria": {
+            "league": "Premier League",
+            "top_n": 10
+          }
+        },
+        "analyze": {
+          "players": [
+            "R. Duval"
+          ]
+        }
       }
     }
   },
@@ -141,12 +265,27 @@
     "id": "chain-discover-compare",
     "query": "Compare the best U21 left-back in Ligue 1 with Bellingham",
     "expect": {
-      "actions": ["discover", "compare"],
+      "actions": [
+        "discover",
+        "compare"
+      ],
       "language": "en",
-      "visible": ["compare"],
+      "visible": [
+        "compare"
+      ],
       "calls": {
-        "discover": { "criteria": { "league": "Ligue 1", "max_age": 21 } },
-        "compare": { "players": ["R. Duval", "Bellingham"] }
+        "discover": {
+          "criteria": {
+            "league": "Ligue 1",
+            "max_age": 21
+          }
+        },
+        "compare": {
+          "players": [
+            "R. Duval",
+            "Bellingham"
+          ]
+        }
       }
     }
   },
@@ -154,12 +293,26 @@
     "id": "chain-french-winger-mbappe",
     "query": "Trouve le meilleur ailier de Ligue 1 et compare avec Mbappé",
     "expect": {
-      "actions": ["discover", "compare"],
+      "actions": [
+        "discover",
+        "compare"
+      ],
       "language": "fr",
-      "visible": ["compare"],
+      "visible": [
+        "compare"
+      ],
       "calls": {
-        "discover": { "criteria": { "league": "Ligue 1" } },
-        "compare": { "players": ["R. Duval", "Mbappé"] }
+        "discover": {
+          "criteria": {
+            "league": "Ligue 1"
+          }
+        },
+        "compare": {
+          "players": [
+            "R. Duval",
+            "Mbappé"
+          ]
+        }
       }
     }
   },
@@ -167,12 +320,26 @@
     "id": "chain-similar-compare",
     "query": "Who plays like Bellingham, and is the closest one better than Pedri?",
     "expect": {
-      "actions": ["similar", "compare"],
+      "actions": [
+        "similar",
+        "compare"
+      ],
       "language": "en",
-      "visible": ["compare"],
+      "visible": [
+        "compare"
+      ],
       "calls": {
-        "similar": { "players": ["Bellingham"] },
-        "compare": { "players": ["R. Duval", "Pedri"] }
+        "similar": {
+          "players": [
+            "Bellingham"
+          ]
+        },
+        "compare": {
+          "players": [
+            "R. Duval",
+            "Pedri"
+          ]
+        }
       }
     }
   },
@@ -220,12 +387,20 @@
     "id": "discover-french-center-backs",
     "query": "quels sont les 10 meilleurs defenseurs centraux de Ligue 1 cette saison ?",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "fr",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
         "discover": {
-          "criteria": { "league": "Ligue 1", "top_n": 10, "position_contains": "back" }
+          "criteria": {
+            "league": "Ligue 1",
+            "top_n": 10,
+            "position_contains": "back"
+          }
         }
       }
     }
@@ -234,11 +409,20 @@
     "id": "discover-wingers-bundesliga",
     "query": "Best wingers in the Bundesliga",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "en",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
-        "discover": { "criteria": { "league": "Bundesliga", "position_contains": "wing" } }
+        "discover": {
+          "criteria": {
+            "league": "Bundesliga",
+            "position_contains": "wing"
+          }
+        }
       }
     }
   },
@@ -246,12 +430,20 @@
     "id": "discover-ams-under-23",
     "query": "Shortlist attacking midfielders in La Liga under 23",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "en",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
         "discover": {
-          "criteria": { "league": "La Liga", "max_age": 23, "position_contains": "midfield" }
+          "criteria": {
+            "league": "La Liga",
+            "max_age": 23,
+            "position_contains": "midfield"
+          }
         }
       }
     }
@@ -260,11 +452,20 @@
     "id": "discover-young-dm-no-league",
     "query": "Find me a young defensive midfielder",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "en",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
-        "discover": { "criteria": { "max_age": 23, "position_contains": "midfield" } }
+        "discover": {
+          "criteria": {
+            "max_age": 23,
+            "position_contains": "midfield"
+          }
+        }
       }
     }
   },
@@ -272,11 +473,20 @@
     "id": "discover-french-young-mids",
     "query": "Trouve les meilleurs jeunes milieux en Ligue 1",
     "expect": {
-      "actions": ["discover"],
+      "actions": [
+        "discover"
+      ],
       "language": "fr",
-      "visible": ["discover"],
+      "visible": [
+        "discover"
+      ],
       "calls": {
-        "discover": { "criteria": { "league": "Ligue 1", "max_age": 23 } }
+        "discover": {
+          "criteria": {
+            "league": "Ligue 1",
+            "max_age": 23
+          }
+        }
       }
     }
   },
@@ -284,14 +494,134 @@
     "id": "shortlist-save-top3",
     "query": "Find the best young strikers in Ligue 1 and save the top 3 to my shortlist",
     "expect": {
-      "actions": ["discover", "shortlist"],
+      "actions": [
+        "discover",
+        "shortlist"
+      ],
       "language": "en",
-      "visible": ["shortlist"],
+      "visible": [
+        "shortlist"
+      ],
       "calls": {
-        "discover": { "criteria": { "league": "Ligue 1", "position_contains": "strik" } },
+        "discover": {
+          "criteria": {
+            "league": "Ligue 1",
+            "position_contains": "strik"
+          }
+        },
         "shortlist": {
           "operation": "add",
-          "players": ["R. Duval", "M. Ferrand", "K. Sorel"]
+          "players": [
+            "R. Duval",
+            "M. Ferrand",
+            "K. Sorel"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "discover-top-scorers-jupiler",
+    "query": "donne moi les 5 meilleurs buteurs de Jupiler Pro League",
+    "expect": {
+      "actions": [
+        "discover"
+      ],
+      "language": "fr",
+      "visible": [
+        "discover"
+      ],
+      "calls": {
+        "discover": {
+          "criteria": {
+            "league": "Jupiler Pro League",
+            "rank_by": "goals",
+            "top_n": 5
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "discover-top-scorers-big5",
+    "query": "quels sont les meilleurs buteurs des 5 grands championnats ?",
+    "expect": {
+      "actions": [
+        "discover"
+      ],
+      "language": "fr",
+      "visible": [
+        "discover"
+      ],
+      "calls": {
+        "discover": {
+          "criteria": {
+            "league": "Big 5",
+            "rank_by": "goals"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "similar-scoped-ligue1",
+    "query": "Who plays like Cherki in Ligue 1?",
+    "expect": {
+      "actions": [
+        "similar"
+      ],
+      "language": "en",
+      "visible": [
+        "similar"
+      ],
+      "calls": {
+        "similar": {
+          "players": [
+            "Cherki"
+          ],
+          "league": "Ligue 1"
+        }
+      }
+    }
+  },
+  {
+    "id": "similar-replace-big5-fr",
+    "query": "desiré doué s'est blessé, qui conseilles-tu au PSG pour le remplacer dans les 5 grands championnats ?",
+    "expect": {
+      "actions": [
+        "similar"
+      ],
+      "language": "fr",
+      "visible": [
+        "similar"
+      ],
+      "calls": {
+        "similar": {
+          "players": [
+            "Doué"
+          ],
+          "league": "Big 5"
+        }
+      }
+    }
+  },
+  {
+    "id": "similar-replace-market-fr",
+    "query": "desiré doué s'est blessé, qui conseilles-tu au PSG pour le remplacer sur le marché des transferts ?",
+    "expect": {
+      "actions": [
+        "similar"
+      ],
+      "language": "fr",
+      "visible": [
+        "similar"
+      ],
+      "calls": {
+        "similar": {
+          "players": [
+            "Doué"
+          ],
+          "league": "Big 5"
         }
       }
     }
@@ -300,11 +630,19 @@
     "id": "trend-basic",
     "query": "Is Cherki improving?",
     "expect": {
-      "actions": ["trend"],
+      "actions": [
+        "trend"
+      ],
       "language": "en",
-      "visible": ["trend"],
+      "visible": [
+        "trend"
+      ],
       "calls": {
-        "trend": { "players": ["Cherki"] }
+        "trend": {
+          "players": [
+            "Cherki"
+          ]
+        }
       }
     }
   },
@@ -312,11 +650,19 @@
     "id": "trend-french",
     "query": "Est-ce que Rayan Cherki progresse cette saison ?",
     "expect": {
-      "actions": ["trend"],
+      "actions": [
+        "trend"
+      ],
       "language": "fr",
-      "visible": ["trend"],
+      "visible": [
+        "trend"
+      ],
       "calls": {
-        "trend": { "players": ["Rayan Cherki"] }
+        "trend": {
+          "players": [
+            "Rayan Cherki"
+          ]
+        }
       }
     }
   },
@@ -324,11 +670,17 @@
     "id": "shortlist-view",
     "query": "Show me my shortlist",
     "expect": {
-      "actions": ["shortlist"],
+      "actions": [
+        "shortlist"
+      ],
       "language": "en",
-      "visible": ["shortlist"],
+      "visible": [
+        "shortlist"
+      ],
       "calls": {
-        "shortlist": { "operation": "view" }
+        "shortlist": {
+          "operation": "view"
+        }
       }
     }
   },
@@ -336,12 +688,23 @@
     "id": "shortlist-analyze-first-saved",
     "query": "Analyze the first player on my shortlist",
     "expect": {
-      "actions": ["shortlist", "analyze"],
+      "actions": [
+        "shortlist",
+        "analyze"
+      ],
       "language": "en",
-      "visible": ["analyze"],
+      "visible": [
+        "analyze"
+      ],
       "calls": {
-        "shortlist": { "operation": "view" },
-        "analyze": { "players": ["R. Duval"] }
+        "shortlist": {
+          "operation": "view"
+        },
+        "analyze": {
+          "players": [
+            "R. Duval"
+          ]
+        }
       }
     }
   }

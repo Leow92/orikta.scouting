@@ -146,9 +146,10 @@ def _run_tool(
         if action == "similar":
             if not players:
                 return _no_player_msg(language)
-            pipeline_log.log(f"[router] Tool: similar → {players[:1]}")
+            pipeline_log.log(f"[router] Tool: similar → {players[:1]} (league={args.get('league')})")
             return similar_players(
                 players[:1], language=language, skip_llm=skip_llm, user_query=user_query,
+                league=args.get("league"),
             )
         if action == "discover":
             criteria = args.get("criteria") or {}
@@ -266,6 +267,7 @@ def _synthesize_answer(user_query: str, outputs: list[str], language: str) -> st
         answer = llm_chat(
             render("answer_v0.1.j2", user_query=user_query, outputs=context),
             language,
+            temperature=0.3,   # grounded extraction, not creative prose
         ).strip()
         if not answer or answer.startswith("⚠️"):
             pipeline_log.log(f"[router] Answer synthesis failed: {answer[:80]}", level="warning")

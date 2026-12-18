@@ -126,7 +126,8 @@ def _chat_groq(user_content: str, language: str, model: str) -> str:
         return f"⚠️ Groq request failed: {e}"
 
 
-def _chat_mistral(user_content: str, language: str, model: str) -> str:
+def _chat_mistral(user_content: str, language: str, model: str,
+                  temperature: float = 1.0) -> str:
     try:
         kwargs: dict = dict(
             model=model,
@@ -190,12 +191,13 @@ def _route_mistral(messages: list, max_tokens: int = 256) -> str:
 # ------------------------------------------------------------------ #
 # Public API                                                           #
 # ------------------------------------------------------------------ #
-def llm_chat(user_content: str, language: str, model: str | None = None) -> str:
+def llm_chat(user_content: str, language: str, model: str | None = None,
+             temperature: float = 1.0) -> str:
     """Narrative LLM call. Dispatches to the active provider (LLM_PROVIDER)."""
     resolved = model or ACTIVE_NARRATIVE_MODEL
     pipeline_log.log(f"[narrative] Calling LLM narrative ({LLM_PROVIDER}/{resolved})…")
     if LLM_PROVIDER == "mistral":
-        return _chat_mistral(user_content, language, resolved)
+        return _chat_mistral(user_content, language, resolved, temperature=temperature)
     return _chat_groq(user_content, language, resolved)
 
 
