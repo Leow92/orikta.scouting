@@ -1,50 +1,56 @@
 # agents/router.py
 #
-# Agentic router: a single LLM call (Groq, JSON mode) understands the user's
-# natural-language query, detects language, chooses the right tool, and
-# extracts player names.  Out-of-scope queries get a polite refusal.
+# Agentic orchestrator: an LLM loop that plans tool calls, observes their
+# outputs, and decides the next action until the user's question is fully
+# answered.  Single-tool queries complete in one turn (finish=true); multi-
+# step queries chain tools with arguments drawn from earlier observations.
+# Out-of-scope queries get a polite refusal.
 
 from __future__ import annotations
 import json
+import re
 
 from tools.analyze import analyze_player
 from tools.compare import compare_players
 from tools.similar import similar_players
+from tools.discover import discover_players
 from prompts.render import render
+from utils.api_football import _normalize_name
 from utils.llm_client import llm_route, ACTIVE_ROUTER_MODEL, LLM_PROVIDER
 import utils.pipeline_log as pipeline_log
 
-_ROUTER_SYSTEM = render("router_v0.3.j2")
+_ROUTER_SYSTEM = render("router_v0.4.j2")
+
+MAX_TURNS = 6            # orchestrator LLM turns per query
+MAX_TOOL_CALLS = 4       # tool executions per query
+OBSERVATION_CHAR_CAP = 4000
+SEPARATOR = "\n\n---\n\n"
+
+_TOOL_ACTIONS = ("analyze", "compare", "similar", "discover")
 
 # ------------------------------------------------------------------ #
-# LLM routing call                                                     #
+# LLM turn                                                             #
 # ------------------------------------------------------------------ #
-def _llm_route(query: str) -> dict:
-    """Call the active LLM provider (JSON mode) to classify the query."""
-    pipeline_log.log(f"[router] Sending query to LLM router ({LLM_PROVIDER}/{ACTIVE_ROUTER_MODEL})…")
+def _llm_turn(messages: list[dict]) -> dict | None:
+    """One orchestrator LLM call (JSON mode). Returns the parsed decision
+    dict, or None when the model returned malformed JSON."""
+    pipeline_log.log(f"[router] Orchestrator turn ({LLM_PROVIDER}/{ACTIVE_ROUTER_MODEL})…")
     try:
-        raw = llm_route(
-            messages=[
-                {"role": "system", "content": _ROUTER_SYSTEM},
-                {"role": "user",   "content": query},
-            ],
-        )
+        raw = llm_route(messages=messages, max_tokens=512)
         result = json.loads(raw)
         pipeline_log.log(
-            f"[router] Intent: {result.get('tool', '?')} | "
-            f"Players: {result.get('players', [])} | "
+            f"[router] Action: {result.get('action', '?')} | "
+            f"Finish: {result.get('finish', '?')} | "
             f"Language: {result.get('language', '?')}",
             level="success",
         )
         return result
     except json.JSONDecodeError:
-        pipeline_log.log("[router] Malformed JSON from LLM router", level="error")
-        return {"tool": "out_of_scope", "players": [], "language": "en",
-                "message": "⚠️ Router returned malformed JSON. Please rephrase your query."}
+        pipeline_log.log("[router] Malformed JSON from orchestrator", level="error")
+        return None
     except Exception as e:
-        pipeline_log.log(f"[router] Router error: {e}", level="error")
-        return {"tool": "out_of_scope", "players": [], "language": "en",
-                "message": f"⚠️ Router error: {e}"}
+        pipeline_log.log(f"[router] Orchestrator error: {e}", level="error")
+        return {"action": "_error", "message": f"⚠️ Router error: {e}"}
 
 
 # ------------------------------------------------------------------ #
@@ -54,7 +60,7 @@ def _no_player_msg(language: str) -> str:
     if language == "Français":
         return (
             "⚠️ Je n'ai pas pu identifier de nom de joueur dans votre requête.\n\n"
-            "Essayez : _Analyser Mbappé_ ou _Comparer Bellingham vs Pedri_."
+            "Essayez : _Analyser Mbappé_ ou _Comparer Bellingham et Pedri_."
         )
     return (
         "⚠️ I couldn't identify a player name in your query.\n\n"
@@ -68,13 +74,15 @@ def _default_out_of_scope(language: str) -> str:
             "Je suis un assistant de **scouting football**. Je peux :\n\n"
             "- **Analyser** un joueur : _Analyser Kylian Mbappé_\n"
             "- **Comparer** deux joueurs : _Comparer Bellingham et Pedri_\n"
-            "- **Trouver des joueurs similaires** : _Qui joue comme Bellingham ?_"
+            "- **Trouver des joueurs similaires** : _Qui joue comme Bellingham ?_\n"
+            "- **Découvrir** des joueurs par critères : _Trouve les meilleurs jeunes milieux en Ligue 1_"
         )
     return (
         "I'm a **football scouting assistant**. I can:\n\n"
         "- **Analyze** a single player: _Analyze Jude Bellingham_\n"
         "- **Compare** two players: _Compare Mbappe vs Yamal_\n"
-        "- **Find similar players**: _Who plays like Bellingham?_"
+        "- **Find similar players**: _Who plays like Bellingham?_\n"
+        "- **Discover** players by criteria: _Find the best U21 left-backs in Ligue 1_"
     )
 
 
@@ -90,51 +98,256 @@ def _default_blocked(language: str) -> str:
     )
 
 
+def _compare_needs_two(language: str) -> str:
+    if language == "Français":
+        return "⚠️ La comparaison exige exactement 2 noms de joueurs dans args.players."
+    return "⚠️ compare requires exactly 2 player names in args.players."
+
+
+def _truncated_note(language: str) -> str:
+    if language == "Français":
+        return "_(Budget d'étapes atteint — affichage des résultats collectés jusqu'ici.)_"
+    return "_(Step budget reached — showing the results collected so far.)_"
+
+
 # ------------------------------------------------------------------ #
-# Public entry point                                                   #
+# Tool execution                                                       #
+# ------------------------------------------------------------------ #
+def _run_tool(
+    action: str,
+    args: dict,
+    language: str,
+    skip_llm: bool,
+    user_query: str,
+) -> str:
+    """Execute one tool with validated arguments.  Invalid arguments and
+    crashes return a ⚠️ observation so the orchestrator can self-correct
+    on the next turn instead of hard-failing."""
+    players = (args.get("players") or []) if isinstance(args, dict) else []
+    try:
+        if action == "analyze":
+            if not players:
+                return _no_player_msg(language)
+            pipeline_log.log(f"[router] Tool: analyze → {players[:1]}")
+            return analyze_player(
+                players[:1], language=language, skip_llm=skip_llm, user_query=user_query,
+            )
+        if action == "compare":
+            if len(players) < 2:
+                return _compare_needs_two(language)
+            pipeline_log.log(f"[router] Tool: compare → {players[:2]}")
+            return compare_players(
+                players[:2], language=language, skip_llm=skip_llm, user_query=user_query,
+            )
+        if action == "similar":
+            if not players:
+                return _no_player_msg(language)
+            pipeline_log.log(f"[router] Tool: similar → {players[:1]}")
+            return similar_players(
+                players[:1], language=language, skip_llm=skip_llm, user_query=user_query,
+            )
+        if action == "discover":
+            criteria = args.get("criteria") or {}
+            pipeline_log.log(f"[router] Tool: discover → {criteria}")
+            return discover_players(
+                criteria, language=language, skip_llm=skip_llm, user_query=user_query,
+            )
+        return f"⚠️ Unknown tool: {action}"
+    except Exception as e:
+        pipeline_log.log(f"[router] Tool {action} crashed: {e}", level="error")
+        return f"⚠️ Tool {action} failed: {e}"
+
+
+# ------------------------------------------------------------------ #
+# Name provenance guard                                                 #
+# ------------------------------------------------------------------ #
+def _invented_names(names: list, user_query: str, observations_text: str) -> list[str]:
+    """Return names that appear neither in the user's query nor in any tool
+    observation — i.e. names the agent pulled from world knowledge.
+
+    The LLM is instructed to only use user-written or observation-derived
+    names, but prompts are probabilistic; this guard makes the rule
+    mechanical.  Comparison is accent-insensitive ("Mbappé" matches a
+    user-typed "Mbappe") and short tokens (<=3 chars) are ignored so
+    abbreviated pool names ("J. Bellingham") never trip it.
+    """
+    allowed = _normalize_name(f"{user_query} {observations_text}")
+    invented = []
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            continue
+        tokens = [t for t in _normalize_name(name).split() if len(t) > 3]
+        if tokens and not any(t in allowed for t in tokens):
+            invented.append(name)
+    return invented
+
+
+# ------------------------------------------------------------------ #
+# Observation sanitization                                             #
+# ------------------------------------------------------------------ #
+def _sanitize_observation(md: str, cap: int = OBSERVATION_CHAR_CAP) -> str:
+    """Tool output → compact text observation for the orchestrator context.
+
+    Interactive charts (plotly / HTML embeds) are replaced by a placeholder
+    and the total length is capped — the orchestrator only needs the text
+    to plan the next step, not the markup the user will see.
+    """
+    START, END = "<!--PLOTLY_START-->", "<!--PLOTLY_END-->"
+    while START in md and END in md:
+        pre, rest = md.split(START, 1)
+        _, post = rest.split(END, 1)
+        md = pre + "[interactive chart omitted]" + post
+    # raw plotly embeds without markers (same pattern app.display_report handles)
+    md = re.sub(r'<div id=".*?</script>', "[interactive chart omitted]", md, flags=re.DOTALL)
+    if len(md) > cap:
+        md = md[:cap] + "\n…[observation truncated]"
+    return md
+
+
+# ------------------------------------------------------------------ #
+# Final assembly                                                       #
+# ------------------------------------------------------------------ #
+def _assemble_final(message: str, outputs: list[str], language: str,
+                    truncated: bool = False) -> str:
+    """Final answer = optional LLM lead-in + tool outputs verbatim.
+
+    The lead-in flows into the first output with a plain blank line; the
+    tool outputs themselves are separated by horizontal rules.
+    """
+    lead_in = (message or "").strip()
+    parts = list(outputs)
+    if truncated:
+        parts.append(_truncated_note(language))
+    if not lead_in and not parts:
+        return _default_out_of_scope(language)
+
+    chunks: list[str] = []
+    if lead_in:
+        chunks.append(lead_in + ("\n\n" + parts[0] if parts else ""))
+        parts = parts[1:]
+    chunks.extend(parts)
+
+    if not chunks:
+        return _default_out_of_scope(language)
+    return SEPARATOR.join(chunks) if len(chunks) > 1 else chunks[0]
+
+
+# ------------------------------------------------------------------ #
+# Public entry point — the agentic loop                                #
 # ------------------------------------------------------------------ #
 def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
     """
-    Agentic router.  Understands intent, detects language, calls the right tool.
+    Agentic orchestrator.  Plans tool calls, observes their outputs, and
+    iterates until the question is answered.
 
     Returns:
         (response_markdown: str, language: str)
         language is "English" or "Français".
     """
-    routing  = _llm_route(user_query)
+    messages: list[dict] = [
+        {"role": "system", "content": _ROUTER_SYSTEM},
+        {"role": "user",   "content": user_query},
+    ]
+    outputs: list[str] = []
+    language = "English"
+    tool_calls = 0
+    observations_text = ""   # accumulated observations, for the name guard
 
-    lang_code = routing.get("language", "en")
-    language  = "Français" if lang_code == "fr" else "English"
-    tool      = routing.get("tool", "out_of_scope")
-    players   = routing.get("players") or []
+    for _turn in range(MAX_TURNS):
+        routing = _llm_turn(messages)
 
-    if tool == "analyze":
-        if not players:
-            pipeline_log.log("[router] No player name detected — cannot dispatch", level="warning")
-            return _no_player_msg(language), language
-        pipeline_log.log(f"[router] Dispatching to analyze → {players[:1]}")
-        return analyze_player(players[:1], language=language, skip_llm=skip_llm, user_query=user_query), language
+        # malformed JSON → one corrective retry, then give up gracefully
+        if routing is None:
+            messages.append({
+                "role": "user",
+                "content": ("Your last reply was not valid JSON. Return ONLY the "
+                            "JSON object described in the system prompt."),
+            })
+            routing = _llm_turn(messages)
+            if routing is None:
+                pipeline_log.log("[router] Malformed JSON twice — aborting loop", level="error")
+                break
 
-    if tool == "compare":
-        if len(players) < 2:
-            pipeline_log.log("[router] Fewer than 2 players detected — cannot compare", level="warning")
-            return _no_player_msg(language), language
-        pipeline_log.log(f"[router] Dispatching to compare → {players[:2]}")
-        return compare_players(players[:2], language=language, skip_llm=skip_llm, user_query=user_query), language
+        # LLM/API-level failure
+        if routing.get("action") == "_error":
+            msg = (routing.get("message") or "").strip()
+            return (msg or _default_out_of_scope(language)), language
 
-    if tool == "similar":
-        if not players:
-            pipeline_log.log("[router] No player name detected — cannot find similar", level="warning")
-            return _no_player_msg(language), language
-        pipeline_log.log(f"[router] Dispatching to similar → {players[:1]}")
-        return similar_players(players[:1], language=language, skip_llm=skip_llm, user_query=user_query), language
+        lang_code = routing.get("language") or ("fr" if language == "Français" else "en")
+        language = "Français" if lang_code == "fr" else "English"
+        action = routing.get("action", "out_of_scope")
+        thought = (routing.get("thought") or "").strip()
+        if thought:
+            pipeline_log.log(f"[router] Thought: {thought}")
 
-    if tool == "blocked":
-        pipeline_log.log("[router] Guardrail triggered — query blocked", level="warning")
-        msg = (routing.get("message") or "").strip() or _default_blocked(language)
-        return msg, language
+        # ---- terminal actions ----
+        if action == "blocked":
+            pipeline_log.log("[router] Guardrail triggered — query blocked", level="warning")
+            msg = (routing.get("message") or "").strip() or _default_blocked(language)
+            return msg, language
 
-    # out_of_scope
-    pipeline_log.log("[router] Out of scope — returning guidance message", level="warning")
-    msg = (routing.get("message") or "").strip() or _default_out_of_scope(language)
-    return msg, language
+        if action == "out_of_scope":
+            pipeline_log.log("[router] Out of scope — returning guidance message", level="warning")
+            msg = (routing.get("message") or "").strip() or _default_out_of_scope(language)
+            return msg, language
+
+        if action == "final":
+            pipeline_log.log("[router] Final answer assembled "
+                             f"({len(outputs)} tool output(s))", level="success")
+            return _assemble_final(routing.get("message") or "", outputs, language), language
+
+        # ---- tool actions ----
+        if action in _TOOL_ACTIONS:
+            if tool_calls >= MAX_TOOL_CALLS:
+                pipeline_log.log("[router] Tool budget exhausted — forcing final", level="warning")
+                return _assemble_final("", outputs, language, truncated=True), language
+
+            # name provenance guard: reject names the agent invented
+            args = routing.get("args") or {}
+            names = args.get("players") or [] if isinstance(args, dict) else []
+            invented = _invented_names(names, user_query, observations_text)
+            if invented:
+                pipeline_log.log(f"[router] Invented name(s) rejected: {invented}", level="warning")
+                messages.append({"role": "assistant", "content": json.dumps(routing)})
+                messages.append({
+                    "role": "user",
+                    "content": (f"⚠️ Rejected: {invented} appear neither in the user's query "
+                                "nor in any observation. Never invent player names — use only "
+                                "names the user wrote or names from tool observations. "
+                                "Decide the next action."),
+                })
+                continue
+
+            observation = _run_tool(
+                action, args,
+                language=language, skip_llm=skip_llm, user_query=user_query,
+            )
+            tool_calls += 1
+            outputs.append(observation)
+
+            if routing.get("finish"):
+                pipeline_log.log(f"[router] finish=true — returning {action} output", level="success")
+                return observation, language
+
+            sanitized = _sanitize_observation(observation)
+            observations_text += f"\n{sanitized}"
+            messages.append({"role": "assistant", "content": json.dumps(routing)})
+            messages.append({
+                "role": "user",
+                "content": f"Observation from {action}:\n\n{sanitized}",
+            })
+            continue
+
+        # unknown action → corrective nudge, let the agent try again
+        pipeline_log.log(f"[router] Unknown action '{action}' — asking to retry", level="warning")
+        messages.append({
+            "role": "user",
+            "content": (f"Unknown action '{action}'. Valid actions: "
+                        f"{', '.join(_TOOL_ACTIONS)}, final, blocked, out_of_scope."),
+        })
+
+    # turn budget exhausted without a final decision
+    pipeline_log.log("[router] Turn budget exhausted — assembling partial answer", level="warning")
+    if outputs:
+        return _assemble_final("", outputs, language, truncated=True), language
+    return _default_out_of_scope(language), language

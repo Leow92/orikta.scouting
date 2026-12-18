@@ -73,6 +73,9 @@ def analyze_single_player_workflow(
     trend_block_md: str | None = None,
     presentation_md: str | None = None,
     user_query: str = "",
+    season: int = 0,
+    team: str = "—",
+    league: str = "—",
 ) -> str:
     try:
         if "Percentile" in scout_df.columns:
@@ -125,6 +128,9 @@ def analyze_single_player_workflow(
         # ---- Prompt 2: synthesis paragraphs ----
         p_summary = render(
             "player_summary_v0.3.j2",
+            season=season,
+            team=team,
+            league=league,
             scout_pct_only_md=scout_pct_only_md,
             multi_style_md=multi_style_md or "",
             trend_block_md=trend_block_md or "",

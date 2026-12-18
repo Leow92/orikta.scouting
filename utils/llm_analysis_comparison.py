@@ -24,6 +24,12 @@ def compare_llm_workflow(
     glossary_block: str,
     call_fn: Callable[[str, str], str],
     user_query: str = "",
+    A_season: int = 0,
+    A_team: str = "—",
+    A_league: str = "—",
+    B_season: int = 0,
+    B_team: str = "—",
+    B_league: str = "—",
 ) -> str:
     fallback = "donnée indisponible" if _is_fr(language) else "insufficient data"
 
@@ -31,6 +37,12 @@ def compare_llm_workflow(
         "comparison_deep_v0.3.j2",
         A_name=A_name,
         B_name=B_name,
+        A_season=A_season,
+        A_team=A_team,
+        A_league=A_league,
+        B_season=B_season,
+        B_team=B_team,
+        B_league=B_league,
         role_label=role_label,
         style_label=style_label,
         style_influence=style_influence,

@@ -244,11 +244,17 @@ def _search_variants(name: str) -> list[str]:
     return variants
 
 
+def _query_initials(q_norm: str) -> set[str]:
+    """Single-letter query tokens — first-name initials ('d. doue' → {'d'})."""
+    return {t for t in q_norm.replace(".", " ").split() if len(t) == 1}
+
+
 def _name_score(result: dict, query: str) -> int:
     """Score (0–5) how well a search result matches the queried player name.
 
     5  exact match on combined first+last or display name
     4  both first name AND last name words individually appear in the query
+       (a query initial like "D. Doué" must match the result's first name)
     3  display name fully contained in query or vice-versa
     2  query equals the last or first name alone
     1  at least one query word (>2 chars) appears anywhere in the name fields
@@ -257,6 +263,7 @@ def _name_score(result: dict, query: str) -> int:
     p      = result.get("player") or {}
     q_norm = _normalize_name(query)
     q_parts = [w for w in q_norm.split() if len(w) > 2]
+    initials = _query_initials(q_norm)
 
     full     = _normalize_name(p.get("name")      or "")
     first    = _normalize_name(p.get("firstname")  or "")
@@ -266,9 +273,13 @@ def _name_score(result: dict, query: str) -> int:
     if q_norm in (full, combined):
         return 5
     # All query words appear somewhere in the player's full name — handles
-    # compound surnames like "Boyle Davies" when query is "Alphonso Davies"
+    # compound surnames like "Boyle Davies" when query is "Alphonso Davies".
+    # A query initial must match the result's first name, otherwise this is
+    # a same-surname different-player match ("G. Doué" vs "D. Doué").
     if q_parts and first and last and all(qp in combined for qp in q_parts):
-        return 4
+        if not initials or first[:1] in initials:
+            return 4
+        return 1
     # Guard the "X in q_norm" directions: a single-word token ("Rayan") must not
     # spuriously match as a prefix of a multi-word query ("Rayan Cherki").
     _full_multi = len(full.split()) > 1

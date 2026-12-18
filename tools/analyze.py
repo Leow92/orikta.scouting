@@ -411,6 +411,7 @@ def analyze_player(
 
     league_id    = (entry.get("league") or {}).get("id")
     league_name  = (entry.get("league") or {}).get("name", "Unknown League")
+    team_name    = (entry.get("team") or {}).get("name", "—")
     position_str = get_position_str(player_obj)
 
     try:
@@ -418,7 +419,7 @@ def analyze_player(
         pool: list[dict] = []
         if league_id:
             pipeline_log.log(f"[analyze] Fetching league pool: {league_name} (id={league_id}), season {season}…")
-            pool = get_league_players(league_id, season, max_pages=30 if include_similar else 5)
+            pool = get_league_players(league_id, season, max_pages=50 if include_similar else 5)
             if not pool:
                 pipeline_log.log(f"[analyze] No pool data for {league_name} season {season} — percentiles unavailable", level="warning")
                 scout_df = build_scout_df(player_obj, [], position_filter=position_str)
@@ -721,6 +722,9 @@ def analyze_player(
             trend_block_md=trend_block_md,
             presentation_md=presentation_md,
             user_query=user_query,
+            season=season,
+            team=team_name,
+            league=league_name,
         )
 
         pipeline_log.log("[analyze] Report generation complete", level="success")

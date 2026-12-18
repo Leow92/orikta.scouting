@@ -2,6 +2,7 @@ import time
 import streamlit as st
 from agents.router import route_query
 from ui.branding import footer_brand
+from ui.status import thinking_line as _thinking_line
 from ui.themes import get_theme_css
 import utils.pipeline_log as pipeline_log
 
@@ -84,6 +85,7 @@ st.components.v1.html("""
         "Is Yamal ready to lead the line at a Champions League club?",
         "Who fits a low-block counter-attack better — Osimhen or Lukaku?",
         "Is Tchouaméni better suited as a pivot or a box-to-box midfielder?",
+        "Find the best U21 left-backs in Ligue 1",
         "Compare Pedri vs Bellingham for a 4-3-3 pressing system",
         "Which striker profiles best for a false 9 role?",
         "Is Vinicius Jr. better suited for counter-attack or possession play?",
@@ -133,6 +135,7 @@ st.components.v1.html("""
 _generation_run = False
 
 def _push_live_logs(entries):
+    _thinking_slot.markdown(_thinking_line(entries))
     lines = [
         f"[+{e.elapsed:>6.2f}s] {_LEVEL_ICON.get(e.level, 'ℹ️')}  {e.message}"
         for e in entries
@@ -146,7 +149,10 @@ if submitted and user_input and user_input != st.session_state.last_prompt:
     _generation_run = True
 
     with st.status("🔎 Building report…", expanded=True) as _status:
-        _log_slot = st.empty()
+        _thinking_slot = st.empty()
+        _thinking_slot.markdown("⚙️ **Orikta** — starting…")
+        with st.expander("🪵 Pipeline logs", expanded=verbose):
+            _log_slot = st.empty()
         t0 = time.time()
         pipeline_log.reset()
         pipeline_log.set_ui_callback(_push_live_logs)
@@ -154,6 +160,7 @@ if submitted and user_input and user_input != st.session_state.last_prompt:
             response, _ = route_query(user_input, skip_llm=fast_preview)
             elapsed = time.time() - t0
             pipeline_log.set_ui_callback(None)
+            _thinking_slot.markdown(f"✅ **Done** — report ready in {elapsed:.1f}s")
 
             st.session_state.history.insert(0, {
                 "prompt": user_input,
@@ -166,6 +173,7 @@ if submitted and user_input and user_input != st.session_state.last_prompt:
             _status.update(label="✅ Report ready", state="complete", expanded=verbose)
         except Exception as e:
             pipeline_log.set_ui_callback(None)
+            _thinking_slot.markdown("❌ **Failed** — see the logs below")
             st.session_state.history.insert(0, {
                 "prompt": user_input,
                 "response": f"⚠️ Error: {e}",

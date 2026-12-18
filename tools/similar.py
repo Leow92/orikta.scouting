@@ -340,7 +340,7 @@ def similar_players(
         pool: list[dict] = []
         if league_id:
             pipeline_log.log(f"[similar] Fetching pool: {league_name} (id={league_id})…")
-            pool = get_league_players(league_id, season, max_pages=30)
+            pool = get_league_players(league_id, season, max_pages=50)
             pipeline_log.log(f"[similar] Pool size: {len(pool)} players", level="success")
 
         scout_df = build_scout_df(player_obj, pool, position_filter=position_str)

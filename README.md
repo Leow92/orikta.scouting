@@ -16,7 +16,7 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 
 ## How it works
 
-1. **You ask a question** in natural language — the router classifies intent and call the right tool (analyze / compare) and extracts player names.
+1. **You ask a question** in natural language — an **agentic orchestrator** (LLM loop) plans the work: it calls the right tools (analyze / compare / similar / discover), observes their outputs, and chains steps when the query needs more than one (e.g. *"find the best U21 left-back in Ligue 1, then compare him with Bellingham"* → discover → compare).
 2. **The pipeline fetches data** — per-90 stats, percentile grades against the league pool, season-over-season trends, role fit scores.
 3. **Your question + all the data** is passed to the LLM — the report opens by answering your specific question, then delivers the full scouting synthesis.
 4. **Every claim is data-backed** — inline metric citations (`Progressive Passes — 92p`), a ceiling verdict, and a recruitment action (Sign / Monitor / Reject).
@@ -26,7 +26,9 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 ## Features
 
 - **Conversational interface**: ask tactical questions, get tailored answers grounded in real data.
+- **Agentic multi-step queries**: the orchestrator chains tools when needed — *"find the best young strikers in Ligue 1 and analyze the top one"* runs discover → analyze.
 - Single-player scouting or two-player head-to-head comparison.
+- **Player discovery**: shortlist players by position, age, league, and club — "Find the best U21 left-backs in Ligue 1" or "qui est le meilleur milieu de Marseille ?" return ranked, graded lists.
 - **Team Builder**: pick a formation, slot in players, get role-fit grades on a visual pitch diagram.
 - Deterministic layer: per-90 stats, percentile grades, role fit score, head-to-head deltas, profile similarity, play-style fit.
 - **Fast preview**: skip the LLM call for instant deterministic output.
@@ -69,8 +71,8 @@ streamlit run app.py
 | `MISTRAL_API_KEY` | When using Mistral (default) | Mistral API key |
 | `GROQ_API_KEY` | When using Groq | Groq API key |
 | `LLM_PROVIDER` | No | `"mistral"` (default) or `"groq"` |
-| `MISTRAL_NARRATIVE_MODEL` | No | Override narrative model (default: `mistral-small-2506`) |
-| `MISTRAL_ROUTER_MODEL` | No | Override router model (default: `ministral-14b-2512`) |
+| `MISTRAL_NARRATIVE_MODEL` | No | Override narrative model (default: `mistral-small-2603`; `mistral-5-flash` for max quality, slower) |
+| `MISTRAL_ROUTER_MODEL` | No | Override router model (default: `mistral-5-nano`) |
 | `GROQ_NARRATIVE_MODEL` | No | Override Groq narrative model |
 | `GROQ_ROUTER_MODEL` | No | Override Groq router model |
 
@@ -138,9 +140,10 @@ Navigate to the **Team Builder** page (sidebar) to:
 ```
 app.py                              # Streamlit UI, session state, history
 pages/team_builder.py               # Team Builder multi-page app
-agents/router.py                    # LLM-based intent router (analyze / compare / out_of_scope)
+agents/router.py                    # Agentic orchestrator loop (plan → tool → observe → iterate)
 tools/analyze.py                    # Single-player pipeline
 tools/compare.py                    # Two-player pipeline
+tools/discover.py                   # Player discovery (position/age/league shortlists)
 tools/grading.py                    # Role weights, grading, play-style presets
 tools/team_builder.py               # Formation definitions, slot fetch & grade, team scoring
 utils/api_football.py               # REST client for API-football v3
@@ -182,3 +185,14 @@ Built with:
 - [Groq](https://groq.com) — alternative LLM provider
 
 Built by [Léonard Baesen-Wagner](https://www.linkedin.com/in/leonard-baesen-wagner/)
+ — default LLM provider
+- [Groq](https://groq.com) — alternative LLM provider
+
+Built by [Léonard Baesen-Wagner](https://www.linkedin.com/in/leonard-baesen-wagner/)
+-baesen-wagner/)
+/)
+ — default LLM provider
+- [Groq](https://groq.com) — alternative LLM provider
+
+Built by [Léonard Baesen-Wagner](https://www.linkedin.com/in/leonard-baesen-wagner/)
+-baesen-wagner/)

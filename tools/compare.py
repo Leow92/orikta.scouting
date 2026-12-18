@@ -274,6 +274,8 @@ def _fetch_player(name: str, language: str = "English") -> dict:
         "minutes":         minutes,
         "age":             age,
         "league_name":     league_name,
+        "team_name":       (entry.get("team") or {}).get("name", "—"),
+        "season":          season,
     }
 
 # -----------------------------
@@ -521,6 +523,8 @@ def compare_players(
         compare_llm_md = compare_llm_workflow(
             A_name=A_name, B_name=B_name,
             language=language,
+            A_season=A["season"], A_team=A["team_name"], A_league=A["league_name"],
+            B_season=B["season"], B_team=B["team_name"], B_league=B["league_name"],
             role_label=role_label,
             style_label=best_style_label,
             style_influence=style_influence,

@@ -209,6 +209,27 @@ class TestPickBestPlayer:
         ]
         assert pick_best_player(results, "Silva")["player"]["id"] == 2
 
+    def test_initial_disambiguates_brothers(self):
+        """'D. Doué' must match Désiré, not his brother G. Doué."""
+        results = [
+            _player(2, "G. Doué", "Guéla", "Doué", [_stat(78, 2800)]),
+            _player(1, "D. Doué", "Désiré", "Doué", [_stat(61, 2200)]),
+        ]
+        assert pick_best_player(results, "D. Doué")["player"]["id"] == 1
+
+    def test_initial_mismatch_downgrades_score(self):
+        """Same surname, wrong first initial → score 1, not 4."""
+        guela = _player(2, "G. Doué", "Guéla", "Doué", [_stat(78, 2800)])
+        desire = _player(1, "D. Doué", "Désiré", "Doué", [_stat(61, 2200)])
+        assert _name_score(guela, "D. Doué") == 1
+        assert _name_score(desire, "D. Doué") == 5
+
+    def test_initial_match_keeps_score(self):
+        """Matching initial ('J. Bellingham' → Jude) still scores 4+."""
+        jude = _player(1, "J. Bellingham", "Jude", "Bellingham", [_stat(140, 2700)])
+        assert _name_score(jude, "J. Bellingham") == 5
+        assert _name_score(jude, "J Bellingham") >= 4
+
 
 # ===========================================================================
 # search_player — quality-gating (mocked)

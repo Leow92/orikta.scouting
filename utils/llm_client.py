@@ -21,8 +21,8 @@ LLM_PROVIDER = "mistral"  # "groq" | "mistral"
 GROQ_NARRATIVE_MODEL = os.getenv("GROQ_NARRATIVE_MODEL", "openai/gpt-oss-120b")
 GROQ_ROUTER_MODEL    = os.getenv("GROQ_ROUTER_MODEL",    "llama-3.3-70b-versatile")
 
-MISTRAL_NARRATIVE_MODEL = os.getenv("MISTRAL_NARRATIVE_MODEL", "mistral-small-2506") # mistral-medium-2508
-MISTRAL_ROUTER_MODEL    = os.getenv("MISTRAL_ROUTER_MODEL",    "ministral-14b-2512")
+MISTRAL_NARRATIVE_MODEL = os.getenv("MISTRAL_NARRATIVE_MODEL", "mistral-small-2603")
+MISTRAL_ROUTER_MODEL    = os.getenv("MISTRAL_ROUTER_MODEL",    "mistral-5-nano")
 
 # Resolved models (used for logging)
 ACTIVE_ROUTER_MODEL = (
@@ -53,6 +53,29 @@ def _mistral_client():
         from mistralai.client import Mistral
         _mistral_instance = Mistral(api_key=os.getenv("MISTRAL_API_KEY"))
     return _mistral_instance
+
+
+# ------------------------------------------------------------------ #
+# Mistral 5-series helpers                                             #
+# ------------------------------------------------------------------ #
+def _extract_text(content) -> str:
+    """Mistral 5-series responses return a list of chunks (ThinkChunk for
+    reasoning + TextChunk for content); older models return plain strings."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(
+            getattr(c, "text", "") or ""
+            for c in content
+            if not hasattr(c, "thinking")   # skip ThinkChunk reasoning
+        )
+    return str(content)
+
+
+def _is_reasoning_model(model: str) -> bool:
+    """Mistral 5-series reasoning models: temperature is API-rejected and
+    replaced by reasoning_effort."""
+    return bool(model) and model.startswith("mistral-5")
 
 
 # ------------------------------------------------------------------ #
@@ -105,16 +128,24 @@ def _chat_groq(user_content: str, language: str, model: str) -> str:
 
 def _chat_mistral(user_content: str, language: str, model: str) -> str:
     try:
-        resp = _mistral_client().chat.complete(
+        kwargs: dict = dict(
             model=model,
             messages=[
                 {"role": "system", "content": _lang_block(language)},
                 {"role": "user",   "content": user_content},
             ],
-            temperature=1,
             max_tokens=1500,
         )
-        result = (resp.choices[0].message.content or "").strip()
+        if _is_reasoning_model(model):
+            # 5-series: temperature is API-rejected; reasoning tokens share
+            # the completion budget.  Flash thinks for 3-4k tokens before
+            # writing, so the budget must cover reasoning + report.
+            kwargs["reasoning_effort"] = "low"
+            kwargs["max_tokens"] = 8000
+        else:
+            kwargs["temperature"] = 1
+        resp = _mistral_client().chat.complete(**kwargs)
+        result = _extract_text(resp.choices[0].message.content).strip()
         if not result:
             return f"⚠️ Mistral returned empty response (model={model})"
         return result
@@ -137,14 +168,23 @@ def _route_groq(messages: list, max_tokens: int = 256) -> str:
 
 
 def _route_mistral(messages: list, max_tokens: int = 256) -> str:
-    resp = _mistral_client().chat.complete(
+    kwargs: dict = dict(
         model=MISTRAL_ROUTER_MODEL,
         messages=messages,
         response_format={"type": "json_object"},
-        temperature=0,
         max_tokens=max_tokens,
     )
-    return (resp.choices[0].message.content or "{}").strip()
+    if _is_reasoning_model(MISTRAL_ROUTER_MODEL):
+        kwargs["reasoning_effort"] = "low"
+        # Reasoning tokens share the completion budget — 512 can be consumed
+        # entirely by thinking, leaving no room for the JSON itself.
+        kwargs["max_tokens"] = max(max_tokens, 2000)
+    else:
+        kwargs["temperature"] = 0
+    resp = _mistral_client().chat.complete(**kwargs)
+    # Empty output must NOT be masked as "{}" — let json.loads fail upstream
+    # so the orchestrator's corrective-retry path handles it.
+    return _extract_text(resp.choices[0].message.content).strip()
 
 
 # ------------------------------------------------------------------ #
