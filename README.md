@@ -16,9 +16,9 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 
 ## How it works
 
-1. **You ask a question** in natural language — an **agentic orchestrator** (LLM loop) plans the work: it calls the right tools (analyze / compare / similar / discover), observes their outputs, and chains steps when the query needs more than one (e.g. *"find the best U21 left-back in Ligue 1, then compare him with Bellingham"* → discover → compare).
+1. **You ask a question** in natural language — an **agentic orchestrator** (LLM loop) plans the work: it calls the right tools (analyze / compare / similar / discover / trend / shortlist), observes their outputs, and chains steps when the query needs more than one (e.g. *"find the best U21 left-back in Ligue 1, then compare him with Bellingham"* → discover → compare).
 2. **The pipeline fetches data** — per-90 stats, percentile grades against the league pool, season-over-season trends, role fit scores.
-3. **Your question + all the data** is passed to the LLM — the report opens by answering your specific question, then delivers the full scouting synthesis.
+3. **An answer layer always answers your question** — after the loop ends, one narrative call answers the initial question grounded in the collected tool outputs; the full reports, tables, and graphs are shown beneath it, verbatim.
 4. **Every claim is data-backed** — inline metric citations (`Progressive Passes — 92p`), a ceiling verdict, and a recruitment action (Sign / Monitor / Reject).
 
 ---
@@ -27,6 +27,7 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 
 - **Conversational interface**: ask tactical questions, get tailored answers grounded in real data.
 - **Agentic multi-step queries**: the orchestrator chains tools when needed — *"find the best young strikers in Ligue 1 and analyze the top one"* runs discover → analyze.
+- **Trend analysis**: multi-season stat evolution — *"is Elye Wahi improving?"* returns per-90 deltas, minutes progression, percentile drift vs the league pool, and a verdict.
 - Single-player scouting or two-player head-to-head comparison.
 - **Player discovery**: shortlist players by position, age, league, and club — "Find the best U21 left-backs in Ligue 1" or "qui est le meilleur milieu de Marseille ?" return ranked, graded lists.
 - **Persistent shortlists (memory)**: save players for later and recall them in follow-up queries — *"save the top 3 to my shortlist"*, then *"analyze the first player on my shortlist"*. Saved lists show in the sidebar (SQLite-backed; ephemeral on Streamlit Cloud).
@@ -157,6 +158,7 @@ tools/analyze.py                    # Single-player pipeline
 tools/compare.py                    # Two-player pipeline
 tools/discover.py                   # Player discovery (position/age/league shortlists)
 tools/shortlist.py                  # SQLite-backed saved shortlists (add/view/clear)
+tools/trend.py                      # Multi-season stat evolution (deltas, drift, verdict)
 tools/grading.py                    # Role weights, grading, play-style presets
 tools/team_builder.py               # Formation definitions, slot fetch & grade, team scoring
 utils/api_football.py               # REST client for API-football v3

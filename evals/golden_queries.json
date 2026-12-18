@@ -297,6 +297,30 @@
     }
   },
   {
+    "id": "trend-basic",
+    "query": "Is Cherki improving?",
+    "expect": {
+      "actions": ["trend"],
+      "language": "en",
+      "visible": ["trend"],
+      "calls": {
+        "trend": { "players": ["Cherki"] }
+      }
+    }
+  },
+  {
+    "id": "trend-french",
+    "query": "Est-ce que Rayan Cherki progresse cette saison ?",
+    "expect": {
+      "actions": ["trend"],
+      "language": "fr",
+      "visible": ["trend"],
+      "calls": {
+        "trend": { "players": ["Rayan Cherki"] }
+      }
+    }
+  },
+  {
     "id": "shortlist-view",
     "query": "Show me my shortlist",
     "expect": {

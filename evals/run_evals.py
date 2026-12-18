@@ -57,6 +57,17 @@ STUB_OUTPUTS = {
         "| 3 | C. Third | Test FC | Attacker | 25 | 65.1/100 |\n\n"
         "<!--STUB_OUTPUT_DISCOVER-->"
     ),
+    "trend": (
+        "### 📈 Trend — R. Duval (2023–24 → 2025–26)\n\n"
+        "| Metric | 2023–24 | 2024–25 | 2025–26 | Δ |\n"
+        "|---|---:|---:|---:|---:|\n"
+        "| Goals per 90 | 0.40 | 0.55 | 0.68 | **↑ +0.28** |\n"
+        "| Assists per 90 | 0.15 | 0.30 | 0.32 | **↑ +0.17** |\n"
+        "| Minutes played | 1 200 | 2 100 | 2 600 | +1 400 |\n\n"
+        "📈 **On the rise** — Goals per 90 up (0.40 → 0.68); "
+        "minutes rising (1 200 → 2 600).\n\n"
+        "<!--STUB_OUTPUT_TREND-->"
+    ),
 }
 
 
@@ -84,6 +95,7 @@ MARKERS = {
     "similar": "<!--STUB_OUTPUT_SIMILAR-->",
     "discover": "<!--STUB_OUTPUT_DISCOVER-->",
     "shortlist": "<!--STUB_OUTPUT_SHORTLIST-->",
+    "trend": "<!--STUB_OUTPUT_TREND-->",
 }
 
 
@@ -216,11 +228,16 @@ def run(filter_str: str | None = None) -> int:
         stubber = _make_recorder(calls)
         t0 = time.time()
         try:
-            with patch("agents.router.analyze_player", side_effect=stubber("analyze")), \
+            # The answer layer (post-loop narrative synthesis) is stubbed out:
+            # evals isolate routing/planning intelligence; synthesis is
+            # unit-tested in tests/test_router.py (TestAnswerSynthesis).
+            with patch("agents.router._synthesize_answer", return_value=""), \
+                 patch("agents.router.analyze_player", side_effect=stubber("analyze")), \
                  patch("agents.router.compare_players", side_effect=stubber("compare")), \
                  patch("agents.router.similar_players", side_effect=stubber("similar")), \
-                 patch("agents.router.discover_players", side_effect=stubber("discover")), \
-                 patch("agents.router.shortlist", side_effect=stubber("shortlist")):
+                patch("agents.router.discover_players", side_effect=stubber("discover")), \
+                patch("agents.router.shortlist", side_effect=stubber("shortlist")), \
+                patch("agents.router.trend_players", side_effect=stubber("trend")):
                 from agents.router import route_query
                 response, language = route_query(case["query"])
             failures = _check_case(case, calls, response, language)

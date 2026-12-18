@@ -15,9 +15,10 @@ from tools.compare import compare_players
 from tools.similar import similar_players
 from tools.discover import discover_players
 from tools.shortlist import shortlist
+from tools.trend import trend_players
 from prompts.render import render
 from utils.api_football import _normalize_name
-from utils.llm_client import llm_route, ACTIVE_ROUTER_MODEL, LLM_PROVIDER
+from utils.llm_client import llm_route, llm_chat, ACTIVE_ROUTER_MODEL, LLM_PROVIDER
 import utils.pipeline_log as pipeline_log
 
 _ROUTER_SYSTEM = render("router_v0.4.j2")
@@ -27,7 +28,7 @@ MAX_TOOL_CALLS = 4       # tool executions per query
 OBSERVATION_CHAR_CAP = 4000
 SEPARATOR = "\n\n---\n\n"
 
-_TOOL_ACTIONS = ("analyze", "compare", "similar", "discover", "shortlist")
+_TOOL_ACTIONS = ("analyze", "compare", "similar", "discover", "shortlist", "trend")
 
 # ------------------------------------------------------------------ #
 # LLM turn                                                             #
@@ -162,6 +163,11 @@ def _run_tool(
                 list_name=args.get("list_name") or "default",
                 language=language,
             )
+        if action == "trend":
+            if not players:
+                return _no_player_msg(language)
+            pipeline_log.log(f"[router] Tool: trend → {players[:1]}")
+            return trend_players(players[:1], language=language)
         return f"⚠️ Unknown tool: {action}"
     except Exception as e:
         pipeline_log.log(f"[router] Tool {action} crashed: {e}", level="error")
@@ -243,6 +249,52 @@ def _assemble_final(message: str, outputs: list[str], language: str,
 
 
 # ------------------------------------------------------------------ #
+# Answer layer — always answer the initial question                    #
+# ------------------------------------------------------------------ #
+def _synthesize_answer(user_query: str, outputs: list[str], language: str) -> str:
+    """One narrative call that answers the user's question, grounded in the
+    collected tool outputs.  The deterministic outputs (tables, graphs,
+    reports) are shown beneath it verbatim — this layer is the answer,
+    they are the evidence."""
+    context = "\n\n---\n\n".join(_sanitize_observation(o) for o in outputs)
+    if len(context) > 12000:
+        context = context[:12000] + "\n…(truncated)"
+    try:
+        pipeline_log.log("[router] Synthesizing answer (narrative LLM)…")
+        answer = llm_chat(
+            render("answer_v0.1.j2", user_query=user_query, outputs=context),
+            language,
+        ).strip()
+        if not answer or answer.startswith("⚠️"):
+            pipeline_log.log(f"[router] Answer synthesis failed: {answer[:80]}", level="warning")
+            return ""
+        pipeline_log.log("[router] Answer synthesized", level="success")
+        return answer
+    except Exception as e:
+        pipeline_log.log(f"[router] Answer synthesis crashed: {e}", level="warning")
+        return ""
+
+
+def _deliver(
+    user_query: str,
+    outputs: list[str],
+    language: str,
+    skip_llm: bool,
+    lead_in: str = "",
+    truncated: bool = False,
+) -> tuple[str, str]:
+    """Assemble the deliverable: a synthesized answer to the user's question
+    on top, the collected tool outputs verbatim beneath.  When synthesis is
+    skipped (fast preview) or fails, the orchestrator's lead-in is used."""
+    if outputs and not skip_llm:
+        answer = _synthesize_answer(user_query, outputs, language)
+        if answer:
+            body = _assemble_final("", outputs, language, truncated=truncated)
+            return answer + SEPARATOR + body, language
+    return _assemble_final(lead_in, outputs, language, truncated=truncated), language
+
+
+# ------------------------------------------------------------------ #
 # Public entry point — the agentic loop                                #
 # ------------------------------------------------------------------ #
 def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
@@ -304,13 +356,14 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
         if action == "final":
             pipeline_log.log("[router] Final answer assembled "
                              f"({len(outputs)} tool output(s))", level="success")
-            return _assemble_final(routing.get("message") or "", outputs, language), language
+            return _deliver(user_query, outputs, language, skip_llm,
+                            lead_in=routing.get("message") or "")
 
         # ---- tool actions ----
         if action in _TOOL_ACTIONS:
             if tool_calls >= MAX_TOOL_CALLS:
                 pipeline_log.log("[router] Tool budget exhausted — forcing final", level="warning")
-                return _assemble_final("", outputs, language, truncated=True), language
+                return _deliver(user_query, outputs, language, skip_llm, truncated=True)
 
             # name provenance guard: reject names the agent invented
             args = routing.get("args") or {}
@@ -337,7 +390,7 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
 
             if routing.get("finish"):
                 pipeline_log.log(f"[router] finish=true — returning {action} output", level="success")
-                return observation, language
+                return _deliver(user_query, [observation], language, skip_llm)
 
             sanitized = _sanitize_observation(observation)
             observations_text += f"\n{sanitized}"
@@ -359,5 +412,5 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
     # turn budget exhausted without a final decision
     pipeline_log.log("[router] Turn budget exhausted — assembling partial answer", level="warning")
     if outputs:
-        return _assemble_final("", outputs, language, truncated=True), language
+        return _deliver(user_query, outputs, language, skip_llm, truncated=True)
     return _default_out_of_scope(language), language

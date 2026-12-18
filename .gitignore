@@ -30,3 +30,6 @@ test_groq.py
 
 # --- Shortlists (SQLite, runtime user data) ---
 .data/
+
+# --- Local task list (not tracked) ---
+TODOs.md

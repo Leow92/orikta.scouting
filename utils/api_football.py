@@ -308,8 +308,12 @@ def search_player(name: str, season: int | None = None) -> list[dict]:
     For multi-word queries a result set is only committed when the best
     candidate scores ≥ 3 (both first+last name matched, or display name
     overlap), preventing common-surname false positives like returning
-    "Ben Davies" when "Alphonso Davies" is requested.  A weaker fallback
-    is kept in case no strong match exists anywhere.
+    "Ben Davies" when "Alphonso Davies" is requested.  When no strong
+    match exists anywhere, a multi-word query returns [] — a weak
+    fallback would be a WRONG player ("Amine Gouri" → "Lamine Yamal"
+    via 'amine' ⊂ 'lamine'), and no player is strictly better than the
+    wrong player.  Single-word queries keep the weak fallback: one token
+    is inherently ambiguous, best overlap is the best guess.
     """
     if season is None:
         season = current_season()
@@ -333,6 +337,8 @@ def search_player(name: str, season: int | None = None) -> list[dict]:
             if not fallback:
                 fallback = results
 
+    if len(q_parts) >= 2:
+        return []
     return fallback
 
 

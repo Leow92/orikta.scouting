@@ -259,10 +259,11 @@ class TestSearchPlayerGating:
     def test_empty_api_returns_empty_list(self):
         assert self._run("Nobody AtAll", {}) == []
 
-    def test_fallback_when_no_strong_match(self):
+    def test_multi_word_weak_match_returns_empty(self):
+        """Weak fallback for a multi-word query is a wrong player — return []."""
         ben = _player(2, "B. Davies", "Ben", "Davies", [_stat(39, 2800)])
         results = self._run("Alphonso Davies", {("Davies", 39): [ben]})
-        assert results  # fallback, not empty
+        assert results == []
 
 
 # ===========================================================================

@@ -17,6 +17,14 @@ from agents.router import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _no_answer_synthesis():
+    """Loop-mechanics tests run with the answer layer stubbed out — the
+    synthesis LLM has its own dedicated tests in TestAnswerSynthesis."""
+    with patch("agents.router._synthesize_answer", return_value=""):
+        yield
+
+
 # ---------------------------------------------------------------------------
 # Helpers — scripted orchestrator turns
 # ---------------------------------------------------------------------------
@@ -578,3 +586,129 @@ class TestShortlistDispatch:
         _, kwargs = mock_s.call_args
         assert kwargs["players"] == ["R. Duval"]
         assert response == "SAVED"
+
+
+# ---------------------------------------------------------------------------
+# Trend dispatch
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Answer layer — always answer the initial question
+# ---------------------------------------------------------------------------
+
+class TestAnswerSynthesis:
+    """Every tool-backed response opens with a synthesized answer to the
+    user's question; the deterministic outputs (tables, graphs, reports)
+    are shown beneath it, verbatim."""
+
+    def test_answer_prepended_on_finish_true(self):
+        with patch("agents.router.analyze_player", return_value="REPORT"), \
+             patch("agents.router._synthesize_answer", return_value="ANSWER") as mock_s:
+            response, _ = _route("Is Bellingham elite?", [_analyze_turn("Bellingham")])
+
+        mock_s.assert_called_once()
+        assert response.startswith("ANSWER")
+        assert response.index("ANSWER") < response.index("REPORT")
+
+    def test_answer_and_output_separated_by_rule(self):
+        with patch("agents.router.analyze_player", return_value="REPORT"), \
+             patch("agents.router._synthesize_answer", return_value="ANSWER"):
+            response, _ = _route("Is Bellingham elite?", [_analyze_turn("Bellingham")])
+
+        assert "ANSWER\n\n---\n\nREPORT" in response
+
+    def test_synthesis_skipped_on_fast_preview(self):
+        with patch("agents.router.analyze_player", return_value="REPORT"), \
+             patch("agents.router._synthesize_answer", return_value="ANSWER") as mock_s:
+            response, _ = _route("Analyze Bellingham",
+                                 [_analyze_turn("Bellingham")], skip_llm=True)
+
+        mock_s.assert_not_called()
+        assert response == "REPORT"
+
+    def test_synthesis_replaces_orchestrator_lead_in(self):
+        """A successful synthesis supersedes the orchestrator's final lead-in:
+        it is grounded in the outputs AND answers the question."""
+        turns = [
+            _discover_turn({"position": "striker"}, finish=False),
+            _turn("final", message="Here is the list."),
+        ]
+        with patch("agents.router.discover_players", return_value="LIST"), \
+             patch("agents.router._synthesize_answer", return_value="ANSWER"):
+            response, _ = _route("Find strikers", turns)
+
+        assert response.startswith("ANSWER")
+        assert "Here is the list." not in response
+        assert "LIST" in response
+
+    def test_lead_in_kept_when_synthesis_fails(self):
+        """Synthesis failure degrades to the pre-synthesis behavior."""
+        turns = [
+            _discover_turn({"position": "striker"}, finish=False),
+            _turn("final", message="Here is the list."),
+        ]
+        with patch("agents.router.discover_players", return_value="LIST"), \
+             patch("agents.router._synthesize_answer", return_value=""):
+            response, _ = _route("Find strikers", turns)
+
+        assert response.startswith("Here is the list.")
+        assert "LIST" in response
+
+    def test_no_synthesis_without_tool_outputs(self):
+        """Pure conversational finals never call the narrative LLM."""
+        with patch("agents.router._synthesize_answer", return_value="ANSWER") as mock_s:
+            response, _ = _route("Hello there", [_turn("final", message="Hi!")])
+
+        mock_s.assert_not_called()
+        assert response == "Hi!"
+
+    def test_synthesis_receives_question_outputs_and_language(self):
+        with patch("agents.router.analyze_player", return_value="REPORT"), \
+             patch("agents.router._synthesize_answer", return_value="ANSWER") as mock_s:
+            _route("Is Bellingham elite?", [_analyze_turn("Bellingham", language="fr")])
+
+        args, _ = mock_s.call_args
+        assert args[0] == "Is Bellingham elite?"
+        assert args[1] == ["REPORT"]
+        assert args[2] == "Français"
+
+
+class TestTrendDispatch:
+
+    def test_dispatches_to_trend(self):
+        with patch("agents.router.trend_players", return_value="TREND") as mock:
+            response, _ = _route("Is Bellingham improving?", [_analyze_turn("Bellingham")])
+
+        mock.assert_not_called()  # analyze turn ≠ trend dispatch
+
+    def test_trend_turn_dispatches(self):
+        turns = [_turn("trend", {"players": ["Bellingham"]}, finish=True)]
+        with patch("agents.router.trend_players", return_value="TREND") as mock:
+            response, _ = _route("Is Bellingham improving?", turns)
+
+        mock.assert_called_once()
+        args, kwargs = mock.call_args
+        assert args[0] == ["Bellingham"]
+        assert response == "TREND"
+
+    def test_trend_without_player_returns_error_observation(self):
+        turns = [_turn("trend", {}, finish=True)]
+        with patch("agents.router.trend_players") as mock:
+            response, _ = _route("Is he improving?", turns)
+
+        mock.assert_not_called()
+        assert "⚠️" in response
+
+    def test_trend_names_covered_by_guard(self):
+        """Trending an invented name is rejected; a query name passes."""
+        turns = [
+            _turn("trend", {"players": ["Haaland"]}, finish=False),
+            _turn("trend", {"players": ["Bellingham"]}, finish=True),
+        ]
+        with patch("agents.router.trend_players", return_value="TREND") as mock:
+            response, _ = _route("Is Bellingham improving?", turns)
+
+        mock.assert_called_once()
+        args, _ = mock.call_args
+        assert args[0] == ["Bellingham"]
+        assert response == "TREND"
