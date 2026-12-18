@@ -9,6 +9,7 @@
 from __future__ import annotations
 import json
 import re
+import time
 
 from tools.analyze import analyze_player
 from tools.compare import compare_players
@@ -19,6 +20,7 @@ from tools.trend import trend_players
 from prompts.render import render
 from utils.api_football import _normalize_name
 from utils.llm_client import llm_route, llm_chat, ACTIVE_ROUTER_MODEL, LLM_PROVIDER
+from utils.traces import Trace
 import utils.pipeline_log as pipeline_log
 
 _ROUTER_SYSTEM = render("router_v0.4.j2")
@@ -282,12 +284,17 @@ def _deliver(
     skip_llm: bool,
     lead_in: str = "",
     truncated: bool = False,
+    trace: "Trace | None" = None,
 ) -> tuple[str, str]:
     """Assemble the deliverable: a synthesized answer to the user's question
     on top, the collected tool outputs verbatim beneath.  When synthesis is
     skipped (fast preview) or fails, the orchestrator's lead-in is used."""
     if outputs and not skip_llm:
+        t0 = time.perf_counter()
         answer = _synthesize_answer(user_query, outputs, language)
+        if trace is not None:
+            trace.add("synthesis", latency_ms=round((time.perf_counter() - t0) * 1000, 1),
+                      chars=len(answer), used=bool(answer))
         if answer:
             body = _assemble_final("", outputs, language, truncated=truncated)
             return answer + SEPARATOR + body, language
@@ -306,6 +313,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
         (response_markdown: str, language: str)
         language is "English" or "Français".
     """
+    trace = Trace(user_query, meta={"router_model": ACTIVE_ROUTER_MODEL,
+                                    "provider": LLM_PROVIDER, "skip_llm": skip_llm})
     messages: list[dict] = [
         {"role": "system", "content": _ROUTER_SYSTEM},
         {"role": "user",   "content": user_query},
@@ -315,7 +324,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
     tool_calls = 0
     observations_text = ""   # accumulated observations, for the name guard
 
-    for _turn in range(MAX_TURNS):
+    for turn_no in range(MAX_TURNS):
+        t_turn = time.perf_counter()
         routing = _llm_turn(messages)
 
         # malformed JSON → one corrective retry, then give up gracefully
@@ -330,9 +340,16 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
                 pipeline_log.log("[router] Malformed JSON twice — aborting loop", level="error")
                 break
 
+        trace.add("turn", n=turn_no + 1,
+                  latency_ms=round((time.perf_counter() - t_turn) * 1000, 1),
+                  action=routing.get("action"), args=routing.get("args"),
+                  finish=bool(routing.get("finish")),
+                  language=routing.get("language"))
+
         # LLM/API-level failure
         if routing.get("action") == "_error":
             msg = (routing.get("message") or "").strip()
+            trace.write("llm_error", output_chars=len(msg))
             return (msg or _default_out_of_scope(language)), language
 
         lang_code = routing.get("language") or ("fr" if language == "Français" else "en")
@@ -346,24 +363,32 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
         if action == "blocked":
             pipeline_log.log("[router] Guardrail triggered — query blocked", level="warning")
             msg = (routing.get("message") or "").strip() or _default_blocked(language)
+            trace.write("blocked", output_chars=len(msg))
             return msg, language
 
         if action == "out_of_scope":
             pipeline_log.log("[router] Out of scope — returning guidance message", level="warning")
             msg = (routing.get("message") or "").strip() or _default_out_of_scope(language)
+            trace.write("out_of_scope", output_chars=len(msg))
             return msg, language
 
         if action == "final":
             pipeline_log.log("[router] Final answer assembled "
                              f"({len(outputs)} tool output(s))", level="success")
-            return _deliver(user_query, outputs, language, skip_llm,
-                            lead_in=routing.get("message") or "")
+            response, lang = _deliver(user_query, outputs, language, skip_llm,
+                                      lead_in=routing.get("message") or "", trace=trace)
+            trace.write("final", outputs=len(outputs), output_chars=len(response))
+            return response, lang
 
         # ---- tool actions ----
         if action in _TOOL_ACTIONS:
             if tool_calls >= MAX_TOOL_CALLS:
                 pipeline_log.log("[router] Tool budget exhausted — forcing final", level="warning")
-                return _deliver(user_query, outputs, language, skip_llm, truncated=True)
+                response, lang = _deliver(user_query, outputs, language, skip_llm,
+                                          truncated=True, trace=trace)
+                trace.write("tool_budget_exhausted", outputs=len(outputs),
+                            output_chars=len(response))
+                return response, lang
 
             # name provenance guard: reject names the agent invented
             args = routing.get("args") or {}
@@ -371,6 +396,7 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
             invented = _invented_names(names, user_query, observations_text)
             if invented:
                 pipeline_log.log(f"[router] Invented name(s) rejected: {invented}", level="warning")
+                trace.add("guard_rejection", names=invented, turn=turn_no + 1)
                 messages.append({"role": "assistant", "content": json.dumps(routing)})
                 messages.append({
                     "role": "user",
@@ -381,16 +407,24 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
                 })
                 continue
 
+            t_tool = time.perf_counter()
             observation = _run_tool(
                 action, args,
                 language=language, skip_llm=skip_llm, user_query=user_query,
             )
+            trace.add("tool_call", action=action, args=args,
+                      latency_ms=round((time.perf_counter() - t_tool) * 1000, 1),
+                      ok=not observation.startswith("⚠️"),
+                      output_chars=len(observation))
             tool_calls += 1
             outputs.append(observation)
 
             if routing.get("finish"):
                 pipeline_log.log(f"[router] finish=true — returning {action} output", level="success")
-                return _deliver(user_query, [observation], language, skip_llm)
+                response, lang = _deliver(user_query, [observation], language,
+                                          skip_llm, trace=trace)
+                trace.write("finish_true", action=action, output_chars=len(response))
+                return response, lang
 
             sanitized = _sanitize_observation(observation)
             observations_text += f"\n{sanitized}"
@@ -412,5 +446,10 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
     # turn budget exhausted without a final decision
     pipeline_log.log("[router] Turn budget exhausted — assembling partial answer", level="warning")
     if outputs:
-        return _deliver(user_query, outputs, language, skip_llm, truncated=True)
+        response, lang = _deliver(user_query, outputs, language, skip_llm,
+                                  truncated=True, trace=trace)
+        trace.write("turn_budget_exhausted", outputs=len(outputs),
+                    output_chars=len(response))
+        return response, lang
+    trace.write("turn_budget_exhausted", outputs=0, output_chars=0)
     return _default_out_of_scope(language), language

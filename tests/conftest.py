@@ -22,6 +22,24 @@ if "streamlit" not in sys.modules:
 
 
 # ---------------------------------------------------------------------------
+# Trace isolation — every test writes traces to a temp dir, never .data/
+# ---------------------------------------------------------------------------
+import os
+
+
+@pytest.fixture(autouse=True)
+def _isolated_traces(tmp_path):
+    """Route every query trace written during tests to a throwaway directory."""
+    old = os.environ.get("ORIKTA_TRACES_DIR")
+    os.environ["ORIKTA_TRACES_DIR"] = str(tmp_path / "traces")
+    yield
+    if old is None:
+        os.environ.pop("ORIKTA_TRACES_DIR", None)
+    else:
+        os.environ["ORIKTA_TRACES_DIR"] = old
+
+
+# ---------------------------------------------------------------------------
 # Shared fixtures
 # ---------------------------------------------------------------------------
 

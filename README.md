@@ -168,6 +168,7 @@ utils/llm_analysis_player.py        # Single-player LLM workflow
 utils/llm_analysis_comparison.py    # Comparison LLM workflow
 utils/lang.py                       # Bilingual helpers (_t, _is_fr)
 utils/pipeline_log.py               # Prompt/response size logging
+utils/traces.py                     # Structured JSONL traces per query (.data/traces/)
 prompts/router.j2                   # Router system prompt (Jinja2)
 prompts/player_summary_v0.3.j2      # Single-player narrative template (active)
 prompts/comparison_deep.j2          # Comparison narrative template
