@@ -241,6 +241,18 @@ class TestCitationTokens:
         assert "96.5p" in out
         assert "orikta-metric" not in out
 
+    def test_paren_wrapped_duplicate_value_folded(self):
+        """discover-style inline format copied into prose: "[[Blocks per 90]]
+        (95p)" — the pill already shows 95p, and the closing paren must not
+        survive as a stray ")"."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens(
+            "remarquables en [[Goals per 90]] (96.5p) et [[Duels Won %]].", rows)
+        assert "Goals per 90 — 96.5p" in out
+        assert out.count("96.5p") == 1
+        assert ")" not in out.replace("Duels", "")   # no stray paren
+        assert "[[" not in out
+
     def test_no_raw_brackets_even_without_rows(self):
         """Table parsing failure must never leak raw [[...]] to the user."""
         out = render_citation_tokens("His [[Goals per 90]] is [[96.5p]].", {})

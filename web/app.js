@@ -535,6 +535,7 @@ function bindEvents() {
     $("sidebar").classList.add("open");
     $("sidebarBackdrop").classList.add("show");
   });
+  $("sidebarClose").addEventListener("click", closeSidebar);
   $("sidebarBackdrop").addEventListener("click", closeSidebar);
 
   $("loginCard").addEventListener("submit", handleLogin);

@@ -135,7 +135,7 @@ def _shared_strengths(
         if peer_vals_clean and np.mean(peer_vals_clean) >= threshold:
             out.append((metric, float(target_pct[metric])))
     out.sort(key=lambda x: x[1], reverse=True)
-    return [m for m, _ in out[:max_out]]
+    return out[:max_out]        # [(metric, target_percentile), ...]
 
 
 # ------------------------------------------------------------------
@@ -297,8 +297,16 @@ def _similar_players_core(
 
     shared_md = ""
     if shared:
+        # a real table, not a prose list: the answer layer cites these
+        # metrics, and the citation panel needs a table row to link to
         label = _t("Shared profile strengths", "Forces communes du profil", language)
-        shared_md = f"\n**{label}:** {', '.join(shared)}\n"
+        metric_hdr = _t("Metric", "Métrique", language)
+        pct_hdr = _t("Percentile", "Percentile", language)
+        lines = [f"**{label}**\n",
+                 f"| {metric_hdr} | {pct_hdr} |",
+                 "|---|---:|"]
+        lines += [f"| {m} | {p:g}p |" for m, p in shared]
+        shared_md = "\n" + "\n".join(lines) + "\n"
 
     photo_html = (
         '<div style="margin:12px 0 20px;">'

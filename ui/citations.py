@@ -223,7 +223,7 @@ def _dup_after_pill_re(pct: str) -> "re.Pattern[str]":
         )
         _dup_re_cache[val] = re.compile(
             r"[\s,—–:;,()]*(?:" + glue + r")?[\s,—–:;,()]*"
-            + re.escape(val).replace(r"\.", r"[.,]") + r"\s*p\b",
+            + re.escape(val).replace(r"\.", r"[.,]") + r"\s*p\b(?:\s*[)\]])?",
             re.IGNORECASE,
         )
     return _dup_re_cache[val]

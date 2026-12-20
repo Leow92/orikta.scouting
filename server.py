@@ -63,6 +63,18 @@ _PLOTLY_END = "<!--PLOTLY_END-->"
 app = FastAPI(title="orikta.scouting", docs_url=None, redoc_url=None)
 
 
+@app.middleware("http")
+async def _revalidate_static(request: Request, call_next):
+    """Static UI assets always revalidate (ETag → cheap 304s).  Without
+    this, browsers heuristically cache app.js/style.css and serve a stale
+    UI after deploys — the empty-state and citation bugs that 'won't
+    go away' despite code fixes."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 # ------------------------------------------------------------------ #
 # Markdown helpers                                                    #
 # ------------------------------------------------------------------ #
