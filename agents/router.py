@@ -234,7 +234,12 @@ def _assemble_final(message: str, outputs: list[str], language: str,
     tool outputs themselves are separated by horizontal rules.
     """
     lead_in = (message or "").strip()
-    parts = list(outputs)
+    # Internal section breaks inside a tool output must not be confused with
+    # the deliverable's source boundaries (the answer layer numbers sources
+    # per tool output, and the UI splits the body on SEPARATOR): rewrite
+    # them to an equivalent horizontal rule so SEPARATOR separates tool
+    # outputs only.
+    parts = [p.replace(SEPARATOR, "\n\n***\n\n") for p in outputs]
     if truncated:
         parts.append(_truncated_note(language))
     if not lead_in and not parts:
@@ -439,9 +444,11 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
 
             if routing.get("finish"):
                 pipeline_log.log(f"[router] finish=true — returning {action} output", level="success")
-                response, lang = _deliver(user_query, [observation], language,
+                # deliver EVERYTHING collected so far — a chained call
+                # (discover → shortlist) must not drop earlier outputs
+                response, lang = _deliver(user_query, outputs, language,
                                           skip_llm, trace=trace,
-                                          output_tools=[action])
+                                          output_tools=output_tools)
                 trace.write("finish_true", action=action, output_chars=len(response))
                 return response, lang
 

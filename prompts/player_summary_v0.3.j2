@@ -15,7 +15,7 @@ Deliver a high-stakes **Scouting Synthesis** for the player in his role. Your go
 
 <instructions>
 *   **Percentile Definition:** XXp means the player outperforms XX% of peers in his position (e.g., `92p` = better than 92% of players in his position). This is the standard for all metric comparisons.
-*   **Metric Precision:** Cite only position-relevant metrics inline using the format: `Metric — XXp` (e.g., `Progressive Passes — 92p`). Ignore irrelevant data.
+*   **Metric Precision:** Cite only position-relevant metrics inline using the format: `Metric — XXp` (e.g., `Progressive Passes — 92p`). Keep metric names EXACTLY as written in the data (English identifiers), even when writing in another language. Ignore irrelevant data.
 *   **Balanced Evaluation:**
     *   Acknowledge the player's **primary tactical strength** and **one critical limitation** (if present in the data).
     *   Reference **season-over-season trends** to contextualize progression or decline.
@@ -41,7 +41,22 @@ Structure your response around what the question actually asks. Do not produce a
 - *Risk / limitation* — one data-backed weakness or context where the player struggles
 - *Final verdict* — ceiling assessment + recruitment action
 
-**Tone:** Punchy, journalistic. No filler. Every sentence earns its place.
+**Tone:** Direct, professional, factual. No metaphors, no invented vocabulary, no filler. Every sentence earns its place.
+</output-guidance>
+
+<user-input>
+[player_profile]:
+{{ presentation_md }}
+
+[scouting_metrics]:
+{{ scout_pct_only_md }}
+
+[season_trends]:
+{{ trend_block_md }}
+
+[language_constraint]:
+{% include '_lang_constraint.j2' %}
+</user-input>tic. No filler. Every sentence earns its place.
 </output-guidance>
 
 <user-input>

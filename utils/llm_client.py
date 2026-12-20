@@ -81,7 +81,8 @@ def _is_reasoning_model(model: str) -> bool:
 # ------------------------------------------------------------------ #
 # Provider implementations — narrative                                 #
 # ------------------------------------------------------------------ #
-def _chat_groq(user_content: str, language: str, model: str) -> str:
+def _chat_groq(user_content: str, language: str, model: str,
+               temperature: float = 0.6) -> str:
     try:
         stream = _groq_client().chat.completions.create(
             model=model,
@@ -89,7 +90,7 @@ def _chat_groq(user_content: str, language: str, model: str) -> str:
                 {"role": "system", "content": _lang_block(language)},
                 {"role": "user",   "content": user_content},
             ],
-            temperature=1,
+            temperature=temperature,
             max_tokens=7000,
             stream=True,
         )
@@ -110,7 +111,7 @@ def _chat_groq(user_content: str, language: str, model: str) -> str:
                     {"role": "system", "content": _lang_block(language)},
                     {"role": "user",   "content": user_content},
                 ],
-                temperature=1,
+                temperature=temperature,
                 max_tokens=1500,
                 stream=False,
             )
@@ -127,7 +128,7 @@ def _chat_groq(user_content: str, language: str, model: str) -> str:
 
 
 def _chat_mistral(user_content: str, language: str, model: str,
-                  temperature: float = 1.0) -> str:
+                  temperature: float = 0.6) -> str:
     try:
         kwargs: dict = dict(
             model=model,
@@ -192,13 +193,15 @@ def _route_mistral(messages: list, max_tokens: int = 256) -> str:
 # Public API                                                           #
 # ------------------------------------------------------------------ #
 def llm_chat(user_content: str, language: str, model: str | None = None,
-             temperature: float = 1.0) -> str:
-    """Narrative LLM call. Dispatches to the active provider (LLM_PROVIDER)."""
+             temperature: float = 0.6) -> str:
+    """Narrative LLM call. Dispatches to the active provider (LLM_PROVIDER).
+    Default temperature 0.6 — these are factual scouting reports, not
+    creative writing; higher values produce invented vocabulary."""
     resolved = model or ACTIVE_NARRATIVE_MODEL
     pipeline_log.log(f"[narrative] Calling LLM narrative ({LLM_PROVIDER}/{resolved})…")
     if LLM_PROVIDER == "mistral":
         return _chat_mistral(user_content, language, resolved, temperature=temperature)
-    return _chat_groq(user_content, language, resolved)
+    return _chat_groq(user_content, language, resolved, temperature=temperature)
 
 
 def llm_route(messages: list, max_tokens: int = 256) -> str:

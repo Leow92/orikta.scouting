@@ -378,7 +378,7 @@ def compare_players(
         )
         duo_plot_html = (
             f"<!--PLOTLY_START-->"
-            f"{spider_duo_fig.to_html(full_html=False, include_plotlyjs='inline')}"
+            f"{spider_duo_fig.to_html(full_html=False, include_plotlyjs=False)}"
             f"<!--PLOTLY_END-->"
         )
         pipeline_log.log("[compare] Duo spider chart generated", level="success")

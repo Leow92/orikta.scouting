@@ -4,6 +4,7 @@
 !.env.example
 
 # --- Python cache / build files ---
+.venv/
 __pycache__/
 *.pyc
 *.pyo

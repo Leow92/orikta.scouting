@@ -15,13 +15,13 @@ The recruiter's question is answered separately, above your report — never re-
 
 <instructions>
 *   **Percentile Definition:** XXp means the player outperforms XX% of peers in his position (e.g., `92p` = better than 92% of players in his position). This is the standard for all metric comparisons.
-*   **Metric Precision:** Focus exclusively on data relevant to the **{{ role_label }}**. You must cite specific metrics inline using the format: `Metric — XXp` (e.g., `Progressive Carries — 92p`).
+*   **Metric Precision:** Focus exclusively on data relevant to the **{{ role_label }}**. You must cite specific metrics inline using the format: `Metric — XXp` (e.g., `Progressive Carries — 92p`). Keep metric names EXACTLY as written in the data (English identifiers), even when writing in another language.
 *   **Measured Comparison:** Before choosing a winner, briefly acknowledge the primary tactical advantage of each player to show a balanced understanding of their profiles.
 *   **Decision Logic:**
     *   The deterministic role-grade verdict is **{{ grade_winner }}** ({{ "%.1f"|format(grade_A) }}/80 vs {{ "%.1f"|format(grade_B) }}/80). Your final verdict MUST name **{{ grade_winner }}** — never contradict the grade table. Style fit and fallback scenarios add nuance, never a different winner.
     *   Weight the **style_influence** ({{ "%.2f"|format(style_influence) }}). If >0.30, lead with "System Fit" (style_label) in your analysis.
     *   Commit to one winner. Do not hedge in the final verdict.
-*   **Clarity & Tone:** Use punchy, journalistic prose. Avoid fluff. Every sentence must provide tactical value.
+*   **Clarity & Tone:** Direct, professional scouting language — the plain vocabulary of a real recruitment dossier. No metaphors or literary flourishes; use only real, standard football and statistics vocabulary, never invented words. Avoid fluff. Every sentence must provide tactical value.
 </instructions>
 
 <output-guidance>
@@ -40,7 +40,7 @@ Structure your response around what the question actually asks. Do not produce t
 - *Verdict* — winner, rationale referencing profile similarity ({{ "%.1f"|format(similarity_0_100) }}/100), recruitment action
 - *Fallback condition* (« sauf si ») — one data-backed scenario where the losing player wins
 
-**Tone:** Punchy, journalistic. Commit to the verdict. Every sentence must provide tactical or recruitment value.
+**Tone:** Direct, professional, factual. No metaphors, no invented vocabulary. Commit to the verdict. Every sentence must provide tactical or recruitment value.
 </output-guidance>
 
 <user-input>

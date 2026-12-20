@@ -665,7 +665,7 @@ def analyze_player(
             role_hint=role_hint,
             language=language,
         )
-        raw_plotly = spider_fig.to_html(full_html=False, include_plotlyjs="inline")
+        raw_plotly = spider_fig.to_html(full_html=False, include_plotlyjs=False)
         spider_graph_html = f"<!--PLOTLY_START-->{raw_plotly}<!--PLOTLY_END-->"
         pipeline_log.log("[analyze] Spider chart generated", level="success")
 

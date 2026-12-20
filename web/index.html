@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orikta.scouting — Scouting Chat</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="side-section">
+        <label class="toggle">
+          <input type="checkbox" id="fastPreview">
+          <span>Fast preview (skip LLM)</span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="verboseLogs">
+          <span>Verbose logs</span>
+        </label>
+      </div>
+      <div class="side-section">
+        <button id="newChat" class="btn-secondary">New chat</button>
+      </div>
+      <div class="side-section">
+        <h3>Chat History</h3>
+        <div id="chatHistory"><p class="muted">No conversations yet.</p></div>
+      </div>
+    </aside>
+    <div id="sidebarBackdrop"></div>
+
+    <main>
+      <header>
+        <button id="menuBtn" class="icon-btn" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <div class="brand">
+          <h1>orikta.scouting</h1>
+          <p class="caption">Tactical scouting, analyse or compare any player(s).</p>
+        </div>
+      </header>
+
+      <div id="chatScroll">
+        <div id="chatCol">
+          <div id="emptyState">
+            <h2>Ask anything about players</h2>
+            <p class="caption">Analysis &bull; Comparisons &bull; Discovery &bull; Trends &bull; Shortlists — grounded in live data.</p>
+            <div id="suggestions"></div>
+          </div>
+          <div id="messages"></div>
+        </div>
+      </div>
+
+      <div id="composerWrap">
+        <div id="composer">
+          <textarea id="input" rows="1" placeholder="Ask anything — e.g. Is Bellingham good for a CL side?"></textarea>
+          <button id="sendBtn" class="icon-btn send" aria-label="Send" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+        <footer>
+          <span>orikta &middot; by leow92</span>
+          <span class="dot">|</span>
+          <a href="https://github.com/Leow92/orikta.scouting" target="_blank" rel="noopener">GitHub</a>
+          <span class="dot">|</span>
+          <a href="https://www.linkedin.com/in/leonard-baesen-wagner/" target="_blank" rel="noopener">LinkedIn</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="sourcePanelBackdrop"></div>
+  <aside id="sourcePanel" aria-label="Source">
+    <div class="source-panel-head">
+      <div>
+        <span class="source-panel-kicker" id="sourcePanelKicker">Source</span>
+        <h3 id="sourcePanelTitle">—</h3>
+      </div>
+      <button id="sourcePanelClose" class="icon-btn" aria-label="Close panel">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="sourcePanelBody"></div>
+  </aside>
+
+  <div id="loginOverlay" hidden>
+    <form id="loginCard">
+      <h2>orikta.scouting</h2>
+      <p class="caption">Sign in to continue</p>
+      <input id="loginUser" placeholder="User" autocomplete="username" required>
+      <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" required>
+      <p id="loginError" hidden>Invalid credentials</p>
+      <button type="submit" class="btn-primary">Sign in</button>
+    </form>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

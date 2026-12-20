@@ -1,0 +1,21 @@
+# deploy/orikta.service — systemd unit for the orikta.scouting API
+#
+# Installed by deploy/setup.sh to /etc/systemd/system/orikta.service.
+# Single worker on purpose: the pipeline log is process-global state.
+
+[Unit]
+Description=orikta.scouting FastAPI server
+After=network.target
+
+[Service]
+Type=simple
+User=orikta
+Group=orikta
+WorkingDirectory=/opt/orikta
+ExecStart=/opt/orikta/.venv/bin/uvicorn server:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=3
+EnvironmentFile=/opt/orikta/.env
+
+[Install]
+WantedBy=multi-user.target
