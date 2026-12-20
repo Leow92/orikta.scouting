@@ -35,7 +35,7 @@ load_dotenv()
 
 from agents.router import route_query                     # noqa: E402
 from ui.citations import (                                # noqa: E402
-    metric_pills, metric_rows_from_tables, split_answer,
+    apply_citations, metric_rows_from_tables, split_answer,
 )
 from ui.status import thinking_line                       # noqa: E402
 from utils.rewriter import rewrite_followup               # noqa: E402
@@ -82,9 +82,10 @@ def _thinking_html(line: str) -> str:
 def _report_segments(report_md: str, metric_rows: dict | None = None) -> list[dict]:
     """Split a deliverable into renderable segments: markdown blocks and
     raw plotly HTML blocks (executed client-side).  Markdown blocks get
-    their `Metric — XXp` citations turned into interactive pills."""
+    their citations (`[[Metric Name]]` tokens, legacy `Metric — XXp`
+    for stored history) turned into interactive pills."""
     def _md(text: str) -> str:
-        return _md_html(metric_pills(text, metric_rows))
+        return _md_html(apply_citations(text, metric_rows))
 
     segments: list[dict] = []
     rest = report_md or ""
@@ -143,11 +144,11 @@ def _render_payload(content: str, logs, elapsed: float | None = None,
     answer, body = split_answer(content)
     has_answer = bool(body.strip())     # separator present → answer layer ran
 
-    # ONE citation pipeline for the whole deliverable: `Metric — XXp`
-    # citations in the answer and in the reports all link to table rows.
+    # ONE citation pipeline for the whole deliverable: citations in the
+    # answer and in the reports all link to table rows.
     metric_rows = metric_rows_from_tables(content)
     if has_answer:
-        answer_html = _md_html(metric_pills(answer, metric_rows))
+        answer_html = _md_html(apply_citations(answer, metric_rows))
         body_segments = _report_segments(body, metric_rows)
     else:
         answer_html = None
@@ -323,7 +324,10 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                     rewritten = query
                     pipeline_log.log(f"[rewriter] Standalone: {query}", level="success")
                 t0 = time.time()
-                response_md, _lang = route_query(query, skip_llm=body.fast_preview)
+                response_md, _lang = route_query(
+                    query, skip_llm=body.fast_preview,
+                    on_answer_delta=lambda d: q.put(("answer_delta", d)),
+                )
                 payload = _render_payload(
                     response_md, pipeline_log.get_logs(),
                     time.time() - t0,
@@ -358,6 +362,8 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                     "thinking": _thinking_html(thinking_line(data)),
                     "logs": _logs_payload(data),
                 })
+            elif kind == "answer_delta":
+                yield _sse({"type": "answer_delta", "text": data})
             elif kind == "result":
                 yield _sse(data)
             elif kind == "error":

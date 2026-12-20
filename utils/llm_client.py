@@ -192,6 +192,50 @@ def _route_mistral(messages: list, max_tokens: int = 256) -> str:
 # ------------------------------------------------------------------ #
 # Public API                                                           #
 # ------------------------------------------------------------------ #
+def _chat_mistral_stream(user_content: str, language: str, model: str,
+                         temperature: float = 0.6):
+    """Mistral narrative call as a generator of text deltas."""
+    kwargs: dict = dict(
+        model=model,
+        messages=[
+            {"role": "system", "content": _lang_block(language)},
+            {"role": "user",   "content": user_content},
+        ],
+        max_tokens=1500,
+    )
+    if _is_reasoning_model(model):
+        kwargs["reasoning_effort"] = "low"
+        kwargs["max_tokens"] = 8000
+    else:
+        kwargs["temperature"] = temperature
+    for chunk in _mistral_client().chat.stream(**kwargs):
+        choices = getattr(getattr(chunk, "data", None), "choices", None) or []
+        if not choices:
+            continue
+        delta = choices[0].delta
+        text = _extract_text(delta.content) if delta and delta.content else ""
+        if text:
+            yield text
+
+
+def _chat_groq_stream(user_content: str, language: str, model: str,
+                      temperature: float = 0.6):
+    """Groq narrative call as a generator of text deltas."""
+    stream = _groq_client().chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": _lang_block(language)},
+            {"role": "user",   "content": user_content},
+        ],
+        temperature=temperature,
+        max_tokens=7000,
+        stream=True,
+    )
+    for event in stream:
+        if event.choices and event.choices[0].delta and event.choices[0].delta.content:
+            yield event.choices[0].delta.content
+
+
 def llm_chat(user_content: str, language: str, model: str | None = None,
              temperature: float = 0.6) -> str:
     """Narrative LLM call. Dispatches to the active provider (LLM_PROVIDER).
@@ -202,6 +246,21 @@ def llm_chat(user_content: str, language: str, model: str | None = None,
     if LLM_PROVIDER == "mistral":
         return _chat_mistral(user_content, language, resolved, temperature=temperature)
     return _chat_groq(user_content, language, resolved, temperature=temperature)
+
+
+def llm_chat_stream(user_content: str, language: str, model: str | None = None,
+                    temperature: float = 0.6):
+    """Streaming narrative LLM call — yields text deltas as they arrive.
+    Same dispatch and defaults as llm_chat.  Raises on transport errors;
+    callers fall back to llm_chat when the stream yields nothing."""
+    resolved = model or ACTIVE_NARRATIVE_MODEL
+    pipeline_log.log(f"[narrative] Streaming LLM narrative ({LLM_PROVIDER}/{resolved})…")
+    if LLM_PROVIDER == "mistral":
+        yield from _chat_mistral_stream(user_content, language, resolved,
+                                        temperature=temperature)
+    else:
+        yield from _chat_groq_stream(user_content, language, resolved,
+                                     temperature=temperature)
 
 
 def llm_route(messages: list, max_tokens: int = 256) -> str:

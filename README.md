@@ -167,7 +167,7 @@ utils/pipeline_log.py               # Prompt/response size logging
 utils/traces.py                     # Structured JSONL traces per query (.data/traces/)
 prompts/router.j2                   # Router system prompt (Jinja2)
 prompts/player_summary_v0.3.j2      # Single-player narrative template (active)
-prompts/comparison_deep.j2          # Comparison narrative template
+prompts/comparison_deep_v0.3.j2    # Comparison narrative template (active)
 prompts/lang.py                     # lang_constraint(), glossary_block(), role_guide()
 prompts/render.py                   # Jinja2 renderer (auto-injects is_fr)
 ui/graph.py                         # Spider / radar charts (Plotly)

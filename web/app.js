@@ -212,15 +212,7 @@ function insertWithScripts(container, html) {
   });
 }
 
-function appendAssistantMsg(ev) {
-  const div = el("div", "msg assistant");
-
-  if (ev.answer_html) {
-    const ans = el("div", "answer");
-    ans.innerHTML = ev.answer_html;
-    div.appendChild(ans);
-  }
-
+function buildBodyAndMeta(ev, div) {
   const body = el("div", "body");
   for (const seg of ev.body_segments || []) {
     if (seg.type === "md") {
@@ -253,9 +245,78 @@ function appendAssistantMsg(ev) {
     meta.appendChild(d);
   }
   if (meta.childNodes.length) div.appendChild(meta);
+}
 
+function appendAssistantMsg(ev) {
+  const div = el("div", "msg assistant");
+
+  if (ev.answer_html) {
+    const ans = el("div", "answer");
+    ans.innerHTML = ev.answer_html;
+    div.appendChild(ans);
+  }
+
+  buildBodyAndMeta(ev, div);
   messagesEl.appendChild(div);
   scrollBottom();
+}
+
+// ------------------------------------------------------------------ //
+// Live answer streaming — the answer arrives token by token and is    //
+// rendered into a bubble at the top of the message; the final        //
+// result event replaces it with the fully rendered deliverable       //
+// (citation pills + report body) and pins the viewport to the        //
+// answer, not to the bottom of the report.                           //
+// ------------------------------------------------------------------ //
+let liveAnswer = null;
+
+/** Minimal markdown for the constrained answer format: paragraphs and
+ * "- " bullets.  The final payload re-renders server-side anyway. */
+function renderAnswerMd(text) {
+  const esc = text.replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  let html = "";
+  let inList = false;
+  for (const line of esc.split("\n")) {
+    const m = line.match(/^\s*-\s+(.*)$/);
+    if (m) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${m[1]}</li>`;
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      if (line.trim()) html += `<p>${line}</p>`;
+    }
+  }
+  if (inList) html += "</ul>";
+  return html;
+}
+
+function streamAnswer(status, text) {
+  if (!liveAnswer) {
+    status.div.remove();
+    const div = el("div", "msg assistant");
+    const ans = el("div", "answer streaming");
+    div.appendChild(ans);
+    messagesEl.appendChild(div);
+    liveAnswer = { div, ans, raw: "" };
+  }
+  liveAnswer.raw += text;
+  liveAnswer.ans.innerHTML = renderAnswerMd(liveAnswer.raw);
+  liveAnswer.ans.scrollIntoView({ block: "end" });
+}
+
+function finalizeLiveAnswer(ev) {
+  const div = liveAnswer.div;
+  liveAnswer = null;
+  div.innerHTML = "";
+  if (ev.answer_html) {
+    const ans = el("div", "answer");
+    ans.innerHTML = ev.answer_html;
+    div.appendChild(ans);
+  }
+  buildBodyAndMeta(ev, div);
+  // show the deliverable from the top — the answer, not the report's end
+  div.scrollIntoView({ block: "start" });
 }
 
 function appendStatus() {
@@ -336,10 +397,16 @@ async function send(text) {
         const ev = JSON.parse(line.slice(5).trim());
         if (ev.type === "progress") {
           updateStatus(status, ev);
+        } else if (ev.type === "answer_delta") {
+          streamAnswer(status, ev.text || "");
         } else if (ev.type === "result") {
           done = true;
           status.div.remove();
-          appendAssistantMsg(ev);
+          if (liveAnswer) {
+            finalizeLiveAnswer(ev);
+          } else {
+            appendAssistantMsg(ev);
+          }
           state.messages.push({
             role: "assistant",
             content: ev.content,
@@ -351,6 +418,11 @@ async function send(text) {
           refreshHistory();
         } else if (ev.type === "error") {
           done = true;
+          if (liveAnswer) {
+            liveAnswer.div.remove();
+            liveAnswer = null;
+            messagesEl.appendChild(status.div);   // status was removed by the stream
+          }
           renderError(status, ev.message || "unknown error");
           if (ev.conversation_id) state.conversationId = ev.conversation_id;
           refreshHistory();

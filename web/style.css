@@ -223,6 +223,15 @@ header .caption { margin: 2px 0 0; }
 .msg.assistant .answer p { margin: 0 0 10px; }
 .msg.assistant .answer p:last-child { margin-bottom: 0; }
 
+/* Live-streamed answer — blinking cursor while tokens arrive */
+.answer.streaming > *:last-child::after {
+  content: "▍";
+  color: var(--accent-text);
+  animation: stream-blink 1s steps(1) infinite;
+  font-weight: 400;
+}
+@keyframes stream-blink { 50% { opacity: 0; } }
+
 .md-block { overflow-x: auto; }
 .md-block p { margin: 0 0 10px; }
 .md-block p:last-child { margin-bottom: 0; }

@@ -13,8 +13,9 @@ from prompts.render import render
 
 # Rules the citation layer depends on — present in BOTH narrative prompts.
 NARRATIVE_RULES = [
-    "Metric — XXp",                                            # pill format
+    "[[Metric Name]]",                                         # token format
     "Keep metric names EXACTLY as written in the data (English identifiers)",
+    "Never write percentile numbers yourself",                # values come from data
     "XXp means the player outperforms XX% of peers",          # percentile def
     "No metaphors",                                            # anti-slop tone
     "Professional Football Scout",                             # role block
@@ -23,8 +24,9 @@ NARRATIVE_RULES = [
 # Rules the answer layer's metric pills depend on — same grammar as the
 # narrative prompts: one citation system everywhere.
 ANSWER_RULES = [
-    "Metric — XXp",
-    "Every bullet point MUST carry at least one metric citation",
+    "[[Metric Name]]",
+    "A token contains ONLY the metric name",                 # no values in tokens
+    "Every bullet MUST carry at least one metric citation",
     "English identifiers",
     "NOT percentages or success rates",                       # percentile reading
 ]
@@ -54,7 +56,7 @@ def _compare_prompt(language: str = "English") -> str:
 
 def _answer_prompt() -> str:
     return render(
-        "answer_v0.2.j2",
+        "answer_v0.3.j2",
         user_query="Who is better?",
         sources="## Source 1 — analyze\nreport",
     )

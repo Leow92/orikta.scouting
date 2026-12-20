@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from ui.citations import (
     split_answer, SEPARATOR, metric_rows_from_tables, metric_pills,
+    render_citation_tokens, apply_citations,
 )
 
 
@@ -92,6 +93,15 @@ class TestMetricPills:
         out = metric_pills("Duels Won % — 90.4p solid.", rows)
         assert 'data-metric="Duels Won %"' in out
 
+    def test_comma_decimal_percentile_supported(self):
+        """French narratives localize "96.5p" into "96,5p" — must pill too,
+        with data-value normalized to dots for the client's row matching."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = metric_pills("Duels Won % — 90,4p solide.", rows)
+        assert 'data-metric="Duels Won %"' in out
+        assert 'data-value="90.4"' in out
+        assert "90,4p" in out              # label keeps the written wording
+
     def test_multi_column_table_row_data(self):
         table = (
             "| Metric | w | A (p) | B (p) |\n"
@@ -138,3 +148,102 @@ class TestMetricPills:
         rows = metric_rows_from_tables(table)
         assert "duels won % (w" not in rows
         assert "duels won %" not in rows or "w=" not in rows["duels won %"]["name"]
+
+
+# ---------------------------------------------------------------------------
+# Citation tokens — the unbreakable grammar: the LLM names the metric,
+# the renderer builds the pill from the deterministic table row.
+# ---------------------------------------------------------------------------
+class TestCitationTokens:
+
+    TABLE = (
+        "| Metric | Per90 | Percentile |\n"
+        "|---|---|---|\n"
+        "| Goals per 90 | 0.598 | 96.5 |\n"
+        "| Duels Won % | 0.435 | 1.4 |\n"
+    )
+
+    def test_percentiles_captured_from_table(self):
+        rows = metric_rows_from_tables(self.TABLE)
+        assert rows["goals per 90"]["percentiles"] == ["96.5"]
+        assert rows["duels won %"]["percentiles"] == ["1.4"]
+
+    def test_token_becomes_pill_with_table_value(self):
+        """The pill's name AND percentile come from the table — the LLM
+        never writes a value, so citations cannot drift from the data."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens("Il mène en [[Goals per 90]].", rows)
+        assert 'class="orikta-metric"' in out
+        assert 'data-metric="Goals per 90"' in out
+        assert "Goals per 90 — 96.5p" in out          # value from the table
+        assert 'data-value="96.5"' in out
+        assert "[[" not in out and "]]" not in out
+
+    def test_unknown_token_degrades_to_plain_text(self):
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens("Voir [[Some Invented Metric]].", rows)
+        assert "orikta-metric" not in out
+        assert "[[" not in out                          # brackets dropped
+        assert "Some Invented Metric" in out            # name kept readable
+
+    def test_compare_table_shows_both_percentiles(self):
+        """Compare tables carry one percentile per player — the pill label
+        shows both, the row stays the ground truth."""
+        table = (
+            "| Metric | A (p) | B (p) |\n"
+            "|---|---|---|\n"
+            "| Key Passes per 90 | 86 | 100 |\n"
+        )
+        rows = metric_rows_from_tables(table)
+        assert rows["key passes per 90"]["percentiles"] == ["86", "100"]
+        out = render_citation_tokens("Créatif en [[Key Passes per 90]].", rows)
+        assert "Key Passes per 90 — 86p/100p" in out
+
+    def test_no_tokens_no_rows_unchanged(self):
+        assert render_citation_tokens("plain text") == "plain text"
+        rows = metric_rows_from_tables(self.TABLE)
+        assert render_citation_tokens("plain text", rows) == "plain text"
+
+    def test_apply_citations_dispatches_by_grammar(self):
+        """Tokens take the token path; legacy `Metric — XXp` prose
+        (stored history) takes the regex path."""
+        rows = metric_rows_from_tables(self.TABLE)
+        tok = apply_citations("Il mène en [[Goals per 90]].", rows)
+        assert 'data-metric="Goals per 90"' in tok
+        legacy = apply_citations("Goals per 90 — 96.5p solide.", rows)
+        assert 'data-metric="Goals per 90"' in legacy
+        assert "96.5p" in legacy
+
+    def test_value_token_after_pill_folded(self):
+        """Models write "[[G+A per 90]] is [[98.3p]]" despite the prompt —
+        the stray value folds into the pill, no duplicate number shown."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens(
+            "His [[Goals per 90]] is [[96.5p]], the highest.", rows)
+        assert "Goals per 90 — 96.5p" in out
+        assert out.count("96.5p") == 1            # value appears once (in pill)
+        assert "[[" not in out
+
+    def test_value_token_before_pill_folded(self):
+        """Reversed misuse "[[98.3p]] [[G+A per 90]]" — value folds too."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens(
+            "leverages his [[96.5p]] [[Goals per 90]] output.", rows)
+        assert "Goals per 90 — 96.5p" in out
+        assert out.count("96.5p") == 1
+        assert "[[" not in out
+
+    def test_standalone_value_token_plain_text(self):
+        """A value token not adjacent to a pill stays as plain text —
+        it may be the only carrier of that number."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens("both sit at [[96.5p]] this season.", rows)
+        assert "96.5p" in out
+        assert "orikta-metric" not in out
+
+    def test_no_raw_brackets_even_without_rows(self):
+        """Table parsing failure must never leak raw [[...]] to the user."""
+        out = render_citation_tokens("His [[Goals per 90]] is [[96.5p]].", {})
+        assert "[[" not in out and "]]" not in out
+        assert "Goals per 90" in out and "96.5p" in out
+        assert "orikta-metric" not in out

@@ -15,7 +15,9 @@ The recruiter's question is answered separately, above your report — never re-
 
 <instructions>
 *   **Percentile Definition:** XXp means the player outperforms XX% of peers in his position (e.g., `92p` = better than 92% of players in his position). This is the standard for all metric comparisons.
-*   **Metric Precision:** Focus exclusively on data relevant to the **{{ role_label }}**. You must cite specific metrics inline using the format: `Metric — XXp` (e.g., `Progressive Carries — 92p`). Keep metric names EXACTLY as written in the data (English identifiers), even when writing in another language.
+*   **Metric Precision:** Focus exclusively on data relevant to the **{{ role_label }}**. You must cite specific metrics by embedding tokens: `[[Metric Name]]`. A token contains ONLY the metric name — never a number, never "XXp". Keep metric names EXACTLY as written in the data (English identifiers), even when writing in another language. Never write percentile numbers yourself — the interface renders each token with its exact value.
+    - RIGHT: "He leads in [[Progressive Carries]]."
+    - WRONG: "He leads in [[Progressive Carries]] [[92p]]." (values are never wrapped in tokens)
 *   **Measured Comparison:** Before choosing a winner, briefly acknowledge the primary tactical advantage of each player to show a balanced understanding of their profiles.
 *   **Decision Logic:**
     *   The deterministic role-grade verdict is **{{ grade_winner }}** ({{ "%.1f"|format(grade_A) }}/80 vs {{ "%.1f"|format(grade_B) }}/80). Your final verdict MUST name **{{ grade_winner }}** — never contradict the grade table. Style fit and fallback scenarios add nuance, never a different winner.
@@ -28,7 +30,7 @@ The recruiter's question is answered separately, above your report — never re-
 Structure your response around what the question actually asks. Do not produce the same fixed sections every time.
 
 **Always required — regardless of question:**
-- At least 3 inline metric citations in `Metric — XXp` format, covering both players
+- At least 3 inline metric citations as `[[Metric Name]]` tokens, covering both players
 - A single clear winner — no hedging
 - One fallback condition (« sauf si » in French): the specific scenario where the other player would be the right call
 
