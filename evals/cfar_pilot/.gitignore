@@ -1,0 +1,5 @@
+cache/
+artifacts/
+logs/
+manifests/
+*.manifest.json
