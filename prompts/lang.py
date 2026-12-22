@@ -15,8 +15,10 @@ def lang_constraint(language: str | None) -> str:
     if _is_fr(language):
         return (
             "Write the ENTIRE answer in **French**. "
-            "Do not include any English words, headings, labels, or code comments. "
-            "If you accidentally use English, **discard and restart in French**. "
+            "Do not include any English words, headings, labels, or code comments — "
+            "except metric names, which stay EXACTLY as written in the data "
+            "(e.g. `Key Passes per 90`) so citations remain linkable. "
+            "If you accidentally use any other English, **discard and restart in French**. "
             "<answer_language>French</answer_language>"
         )
     return (

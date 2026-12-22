@@ -1,15 +1,17 @@
 # utils/api_football.py
 #
 # API-football (v3.football.api-sports.io) client.
-# All endpoints are cached via Streamlit to minimise daily quota usage.
+# All endpoints are cached to minimise daily quota usage: a persistent
+# HTTP cache (requests-cache) across restarts, plus an in-process TTL
+# memo (_ttl_cache) for hot lookups.
 
 from __future__ import annotations
 import os
 import time
+from copy import deepcopy
 from datetime import date
 from pathlib import Path
 import requests
-import streamlit as st
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -113,6 +115,34 @@ MAJOR_LEAGUE_IDS: set[int] = {
 # ------------------------------------------------------------------ #
 # Season helper                                                        #
 # ------------------------------------------------------------------ #
+def _ttl_cache(ttl: int):
+    """Minimal in-process TTL memo (replaces st.cache_data).  Returns a
+    deep copy on hits so callers can never mutate the cached value."""
+    def _hashable(v):
+        if isinstance(v, (list, tuple)):
+            return tuple(_hashable(x) for x in v)
+        if isinstance(v, dict):
+            return tuple(sorted((k, _hashable(val)) for k, val in v.items()))
+        return v
+
+    def deco(fn):
+        _store: dict = {}
+
+        def wrapper(*args, **kwargs):
+            key = (_hashable(args), _hashable(kwargs))
+            hit = _store.get(key)
+            now = time.monotonic()
+            if hit is not None and now - hit[0] < ttl:
+                return deepcopy(hit[1])
+            result = fn(*args, **kwargs)
+            _store[key] = (now, result)
+            return deepcopy(result)
+
+        wrapper.__wrapped__ = fn
+        return wrapper
+    return deco
+
+
 def current_season() -> int:
     """Return the API-football season year for the current period.
     Seasons are identified by their start year (2024 = 2024-25).
@@ -122,7 +152,7 @@ def current_season() -> int:
     today = date.today()
     return today.year - 1 if today.month < 7 else today.year
 
-@st.cache_data(ttl=24 * 3600)
+@_ttl_cache(ttl=24 * 3600)
 def get_player_seasons(player_id: int, seasons: list[int]) -> dict[int, list[dict]]:
     """Fetch a player's stats for multiple seasons in one call."""
     return {season: get_player_by_id(player_id, season) for season in seasons}
@@ -196,7 +226,7 @@ SEARCH_LEAGUES: list[int] = [
     40, 79, 62, 136, 141, 95,
 ]
 
-@st.cache_data(ttl=12 * 3600)
+@_ttl_cache(ttl=12 * 3600)
 def _search_in_league(name: str, league_id: int, season: int) -> list[dict]:
     """Name search within a single league/season. Cached per (name, league, season)."""
     data = _get("players", {"search": name, "league": league_id, "season": season})
@@ -342,14 +372,14 @@ def search_player(name: str, season: int | None = None) -> list[dict]:
     return fallback
 
 
-@st.cache_data(ttl=24 * 3600)
+@_ttl_cache(ttl=24 * 3600)
 def get_player_by_id(player_id: int, season: int) -> list[dict]:
     """Fetch a player's full stats for a specific season by player ID."""
     data = _get("players", {"id": player_id, "season": season})
     return data.get("response", [])
 
 
-@st.cache_data(ttl=24 * 3600)
+@_ttl_cache(ttl=24 * 3600)
 def get_league_players(league_id: int, season: int, max_pages: int = 5) -> list[dict]:
     """Fetch up to `max_pages` pages of players from a league.
     Each page contains ~20 players.  Results are cached for 24 h.

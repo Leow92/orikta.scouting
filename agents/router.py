@@ -19,7 +19,8 @@ from tools.shortlist import shortlist
 from tools.trend import trend_players
 from prompts.render import render
 from utils.api_football import _normalize_name
-from utils.llm_client import llm_route, llm_chat, ACTIVE_ROUTER_MODEL, LLM_PROVIDER
+from utils.llm_client import (llm_route, llm_chat, llm_chat_stream,
+                              ACTIVE_ROUTER_MODEL, LLM_PROVIDER)
 from utils.traces import Trace
 import utils.pipeline_log as pipeline_log
 
@@ -234,7 +235,12 @@ def _assemble_final(message: str, outputs: list[str], language: str,
     tool outputs themselves are separated by horizontal rules.
     """
     lead_in = (message or "").strip()
-    parts = list(outputs)
+    # Internal section breaks inside a tool output must not be confused with
+    # the deliverable's source boundaries (the answer layer numbers sources
+    # per tool output, and the UI splits the body on SEPARATOR): rewrite
+    # them to an equivalent horizontal rule so SEPARATOR separates tool
+    # outputs only.
+    parts = [p.replace(SEPARATOR, "\n\n***\n\n") for p in outputs]
     if truncated:
         parts.append(_truncated_note(language))
     if not lead_in and not parts:
@@ -259,12 +265,13 @@ def _synthesize_answer(
     outputs: list[str],
     language: str,
     output_tools: list[str] | None = None,
+    on_delta=None,
 ) -> str:
     """One narrative call that answers the user's question, grounded in the
     collected tool outputs.  The deterministic outputs (tables, graphs,
     reports) are shown beneath it verbatim — this layer is the answer,
-    they are the evidence.  Sources are numbered so the model can cite
-    them with [n] markers, which the UI turns into clickable chips."""
+    they are the evidence.  `on_delta(text)`, when given, receives the
+    answer's text chunks as they arrive (live streaming to the client)."""
     tools = output_tools or ["tool"] * len(outputs)
     sections = []
     for i, (tool, out) in enumerate(zip(tools, outputs), 1):
@@ -272,13 +279,25 @@ def _synthesize_answer(
     context = "\n\n".join(sections)
     if len(context) > 12000:
         context = context[:12000] + "\n…(truncated)"
+    prompt = render("answer_v0.3.j2", user_query=user_query, sources=context)
+    answer = ""
     try:
         pipeline_log.log("[router] Synthesizing answer (narrative LLM)…")
-        answer = llm_chat(
-            render("answer_v0.2.j2", user_query=user_query, sources=context),
-            language,
-            temperature=0.3,   # grounded extraction, not creative prose
-        ).strip()
+        if on_delta is not None:
+            # streaming pass — deltas go to the client as they arrive.
+            # A stream that dies mid-answer is discarded whole: the client
+            # swaps the streamed text for the final payload anyway.
+            buf: list[str] = []
+            try:
+                for delta in llm_chat_stream(prompt, language, temperature=0.3):
+                    buf.append(delta)
+                    on_delta(delta)
+                answer = "".join(buf).strip()
+            except Exception as e:
+                pipeline_log.log(f"[router] Answer streaming failed: {e}", level="warning")
+        if not answer:
+            # no callback, or the stream yielded nothing → blocking call
+            answer = llm_chat(prompt, language, temperature=0.3).strip()
         if not answer or answer.startswith("⚠️"):
             pipeline_log.log(f"[router] Answer synthesis failed: {answer[:80]}", level="warning")
             return ""
@@ -298,6 +317,7 @@ def _deliver(
     truncated: bool = False,
     trace: "Trace | None" = None,
     output_tools: list[str] | None = None,
+    on_delta=None,
 ) -> tuple[str, str]:
     """Assemble the deliverable: a synthesized answer to the user's question
     on top, the collected tool outputs verbatim beneath.  When synthesis is
@@ -305,7 +325,7 @@ def _deliver(
     if outputs and not skip_llm:
         t0 = time.perf_counter()
         answer = _synthesize_answer(user_query, outputs, language,
-                                     output_tools=output_tools)
+                                    output_tools=output_tools, on_delta=on_delta)
         if trace is not None:
             trace.add("synthesis", latency_ms=round((time.perf_counter() - t0) * 1000, 1),
                       chars=len(answer), used=bool(answer))
@@ -318,10 +338,14 @@ def _deliver(
 # ------------------------------------------------------------------ #
 # Public entry point — the agentic loop                                #
 # ------------------------------------------------------------------ #
-def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
+def route_query(user_query: str, skip_llm: bool = False,
+                on_answer_delta=None) -> tuple[str, str]:
     """
     Agentic orchestrator.  Plans tool calls, observes their outputs, and
     iterates until the question is answered.
+
+    `on_answer_delta(text)`, when given, receives the synthesized answer's
+    text chunks as they arrive from the narrative LLM (live streaming).
 
     Returns:
         (response_markdown: str, language: str)
@@ -392,7 +416,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
                              f"({len(outputs)} tool output(s))", level="success")
             response, lang = _deliver(user_query, outputs, language, skip_llm,
                                       lead_in=routing.get("message") or "", trace=trace,
-                                      output_tools=output_tools)
+                                      output_tools=output_tools,
+                                      on_delta=on_answer_delta)
             trace.write("final", outputs=len(outputs), output_chars=len(response))
             return response, lang
 
@@ -402,7 +427,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
                 pipeline_log.log("[router] Tool budget exhausted — forcing final", level="warning")
                 response, lang = _deliver(user_query, outputs, language, skip_llm,
                                           truncated=True, trace=trace,
-                                          output_tools=output_tools)
+                                          output_tools=output_tools,
+                                          on_delta=on_answer_delta)
                 trace.write("tool_budget_exhausted", outputs=len(outputs),
                             output_chars=len(response))
                 return response, lang
@@ -439,9 +465,12 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
 
             if routing.get("finish"):
                 pipeline_log.log(f"[router] finish=true — returning {action} output", level="success")
-                response, lang = _deliver(user_query, [observation], language,
+                # deliver EVERYTHING collected so far — a chained call
+                # (discover → shortlist) must not drop earlier outputs
+                response, lang = _deliver(user_query, outputs, language,
                                           skip_llm, trace=trace,
-                                          output_tools=[action])
+                                          output_tools=output_tools,
+                                          on_delta=on_answer_delta)
                 trace.write("finish_true", action=action, output_chars=len(response))
                 return response, lang
 
@@ -467,7 +496,8 @@ def route_query(user_query: str, skip_llm: bool = False) -> tuple[str, str]:
     if outputs:
         response, lang = _deliver(user_query, outputs, language, skip_llm,
                                   truncated=True, trace=trace,
-                                  output_tools=output_tools)
+                                  output_tools=output_tools,
+                                  on_delta=on_answer_delta)
         trace.write("turn_budget_exhausted", outputs=len(outputs),
                     output_chars=len(response))
         return response, lang

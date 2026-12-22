@@ -325,15 +325,15 @@ class TestSharedStrengths:
         target = pd.Series({"Goals per 90": 85.0, "Tackles per 90": 20.0})
         peers  = [self._result({"Goals per 90": 80.0, "Tackles per 90": 15.0})]
         shared = _shared_strengths(target, peers, threshold=65.0)
-        assert "Goals per 90" in shared
-        assert "Tackles per 90" not in shared
+        assert ("Goals per 90", 85.0) in shared          # name + target pct
+        assert "Tackles per 90" not in [m for m, _ in shared]
 
     def test_peer_below_threshold_excluded(self):
         target = pd.Series({"Goals per 90": 90.0, "Key Passes per 90": 80.0})
         peers  = [self._result({"Goals per 90": 30.0, "Key Passes per 90": 85.0})]
         shared = _shared_strengths(target, peers, threshold=65.0)
-        assert "Goals per 90" not in shared
-        assert "Key Passes per 90" in shared
+        assert "Goals per 90" not in [m for m, _ in shared]
+        assert ("Key Passes per 90", 80.0) in shared
 
     def test_max_out_caps_results(self):
         target = pd.Series({f"M{i}": 90.0 for i in range(10)})

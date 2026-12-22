@@ -2,13 +2,11 @@
 
 Ask a real scouting question. Get a data-backed answer.
 
-[![Live app](https://img.shields.io/badge/Try%20it%20live-Streamlit-FF4B4B?logo=streamlit)](https://oriktascouting.streamlit.app/)
-
 ![Demo](assets/demo-bellingham.png)
 
 ---
 
-orikta.scouting is a football scouting app built with Streamlit. 
+orikta.scouting is a football scouting app with a FastAPI backend and a lightweight static chat UI.
 
 You type a question in plain English or French — *"Is Mbappe better as a 9 or a left winger?"* — and the app fetches live player statistics from **API-football**, runs deterministic grading and percentile ranking against the full league pool, then feeds your exact question plus all that data to an LLM (**Mistral** or **Groq**). The scout report opens by directly answering what you asked, then backs it up with metric-level evidence.
 
@@ -30,13 +28,14 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 - **Trend analysis**: multi-season stat evolution — *"is Elye Wahi improving?"* returns per-90 deltas, minutes progression, percentile drift vs the league pool, and a verdict.
 - Single-player scouting or two-player head-to-head comparison.
 - **Player discovery**: shortlist players by position, age, league, and club — "Find the best U21 left-backs in Ligue 1" or "qui est le meilleur milieu de Marseille ?" return ranked, graded lists.
-- **Persistent shortlists (memory)**: save players for later and recall them in follow-up queries — *"save the top 3 to my shortlist"*, then *"analyze the first player on my shortlist"*. Saved lists show in the sidebar (SQLite-backed; ephemeral on Streamlit Cloud).
+- **Persistent shortlists (memory)**: save players for later and recall them in follow-up queries — *"save the top 3 to my shortlist"*, then *"analyze the first player on my shortlist"* (SQLite-backed; ask *"view my shortlist"* to list them).
+- **Chat history**: conversations persist server-side (SQLite) — reload the page or switch devices and pick up any past thread from the sidebar.
 - **Team Builder**: pick a formation, slot in players, get role-fit grades on a visual pitch diagram.
 - Deterministic layer: per-90 stats, percentile grades, role fit score, head-to-head deltas, profile similarity, play-style fit.
 - **Fast preview**: skip the LLM call for instant deterministic output.
 - English UI; LLM narrative output supports English & Français.
 - Pluggable LLM backend: Mistral (default) or Groq.
-- Works **locally** or **online** (deployed Streamlit app).
+- Works **locally** or **online** (self-hosted: any VPS behind nginx, or plain uvicorn).
 
 ---
 
@@ -62,7 +61,7 @@ pip install -r requirements.txt
 cp .env.example .env   # then fill in your keys
 
 # 4) Run the app
-streamlit run app.py
+uvicorn server:app --reload
 ```
 
 ### Environment variables
@@ -77,6 +76,9 @@ streamlit run app.py
 | `MISTRAL_ROUTER_MODEL` | No | Override router model (default: `mistral-5-nano`) |
 | `GROQ_NARRATIVE_MODEL` | No | Override Groq narrative model |
 | `GROQ_ROUTER_MODEL` | No | Override Groq router model |
+| `QA_USER` / `QA_PASSWORD` | No | Login gate for the web UI (auth disabled when unset) |
+| `SESSION_SECRET` | No | Secret used to sign session cookies (`openssl rand -hex 32`) |
+| `CORS_ORIGINS` | No | Public origin, e.g. `https://qa.modular-ai.eu` |
 
 ---
 
@@ -145,8 +147,8 @@ Run it after any prompt or model change — it catches routing regressions (drop
 ## Project Layout
 
 ```
-app.py                              # Streamlit UI, session state, history
-pages/team_builder.py               # Team Builder multi-page app
+server.py                           # FastAPI app: chat API (SSE), auth, shortlists, static UI
+web/                                # Static chat UI (index.html, style.css, app.js)
 agents/router.py                    # Agentic orchestrator loop (plan → tool → observe → iterate)
 tools/analyze.py                    # Single-player pipeline
 tools/compare.py                    # Two-player pipeline
@@ -165,23 +167,24 @@ utils/pipeline_log.py               # Prompt/response size logging
 utils/traces.py                     # Structured JSONL traces per query (.data/traces/)
 prompts/router.j2                   # Router system prompt (Jinja2)
 prompts/player_summary_v0.3.j2      # Single-player narrative template (active)
-prompts/comparison_deep.j2          # Comparison narrative template
+prompts/comparison_deep_v0.3.j2    # Comparison narrative template (active)
 prompts/lang.py                     # lang_constraint(), glossary_block(), role_guide()
 prompts/render.py                   # Jinja2 renderer (auto-injects is_fr)
 ui/graph.py                         # Spider / radar charts (Plotly)
 ui/pitch.py                         # Interactive pitch diagram (Plotly)
-ui/themes.py                        # CSS themes (World Cup 2026, light)
-ui/branding.py                      # Footer / branding
+ui/citations.py                     # Answer citation layer ([n] markers → pills + sources)
+ui/status.py                        # Live one-line pipeline status
 ```
 
 ---
 
 ## Deployment
 
-The app runs both **locally** and on **Streamlit Cloud**.
+The app runs both **locally** and on any VPS:
 
-- Store all env vars as **Secrets** in your Streamlit Cloud app settings.
-- `packages.txt` provides any required Linux system libraries.
+- `uvicorn server:app --host 127.0.0.1 --port 8000` behind nginx (reverse proxy)
+- TLS via certbot / Let's Encrypt
+- All env vars live in `.env` on the server
 
 ---
 
@@ -189,20 +192,9 @@ The app runs both **locally** and on **Streamlit Cloud**.
 
 Built with:
 
-- [Streamlit](https://streamlit.io)
+- [FastAPI](https://fastapi.tiangolo.com) — web server
 - [API-football](https://www.api-football.com) — player statistics
 - [Mistral AI](https://mistral.ai) — default LLM provider
 - [Groq](https://groq.com) — alternative LLM provider
 
 Built by [Léonard Baesen-Wagner](https://www.linkedin.com/in/leonard-baesen-wagner/)
- — default LLM provider
-- [Groq](https://groq.com) — alternative LLM provider
-
-Built by [Léonard Baesen-Wagner](https://www.linkedin.com/in/leonard-baesen-wagner/)
--baesen-wagner/)
-/)
- — default LLM provider
-- [Groq](https://groq.com) — alternative LLM provider
-
-Built by [Léonard Baesen-Wagner](https://www.linkedin.com/in/leonard-baesen-wagner/)
--baesen-wagner/)

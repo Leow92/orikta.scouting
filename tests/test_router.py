@@ -12,6 +12,7 @@ from unittest.mock import patch, MagicMock, call
 from agents.router import (
     MAX_TURNS,
     MAX_TOOL_CALLS,
+    SEPARATOR,
     _assemble_final,
     _sanitize_observation,
 )
@@ -171,8 +172,8 @@ class TestMultiStepChaining:
         mock_a.assert_called_once()
         args, _ = mock_a.call_args
         assert args[0] == ["Top Scorer"]
-        # finish=true on the last call → only its output is shown
-        assert response == "report"
+        # finish=true on a chained call → ALL collected outputs are shown
+        assert response == "| 1 | Top Scorer |" + SEPARATOR + "report"
 
     def test_discover_then_compare(self):
         turns = [
@@ -187,7 +188,7 @@ class TestMultiStepChaining:
 
         args, _ = mock_c.call_args
         assert args[0] == ["Top LB", "Bellingham"]
-        assert response == "duel"
+        assert response == "shortlist" + SEPARATOR + "duel"
 
     def test_observation_fed_back_to_next_turn(self):
         """The second LLM turn must see the (sanitized) first tool output."""
@@ -295,7 +296,9 @@ class TestSelfCorrection:
         mock.assert_called_once()
         args, _ = mock.call_args
         assert args[0] == ["Bellingham", "Pedri"]
-        assert response == "duel"
+        # the self-correction observation stays, the duel output follows it
+        assert response.startswith("⚠️")
+        assert response.endswith(SEPARATOR + "duel")
 
     def test_analyze_with_no_players_returns_observation(self):
         turns = [
@@ -395,7 +398,7 @@ class TestNameGuard:
         mock_c.assert_called_once()
         args, _ = mock_c.call_args
         assert args[0] == ["Bellingham", "Pedri"]
-        assert response == "DUEL"
+        assert response == "REPORT" + SEPARATOR + "DUEL"
 
     def test_observation_derived_names_allowed(self):
         """Names extracted from a discover observation pass the guard."""
@@ -412,7 +415,7 @@ class TestNameGuard:
         mock_a.assert_called_once()
         args, _ = mock_a.call_args
         assert args[0] == ["Top Scorer"]
-        assert response == "report"
+        assert response == "| 1 | Top Scorer | Club |" + SEPARATOR + "report"
 
     def test_guard_does_not_consume_tool_budget(self):
         """Rejected calls must not count as tool executions."""
@@ -595,7 +598,7 @@ class TestShortlistDispatch:
         mock_s.assert_called_once()
         _, kwargs = mock_s.call_args
         assert kwargs["players"] == ["R. Duval"]
-        assert response == "SAVED"
+        assert response == "| 1 | R. Duval | Rivois FC |" + SEPARATOR + "SAVED"
 
 
 # ---------------------------------------------------------------------------

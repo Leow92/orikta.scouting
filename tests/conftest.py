@@ -1,24 +1,9 @@
 """
 Shared fixtures and test infrastructure.
-
-The streamlit stub must be installed before any module that imports streamlit
-is collected — conftest.py is guaranteed to run first.
 """
 from __future__ import annotations
-import sys
-import types
 import pytest
 import pandas as pd
-
-# ---------------------------------------------------------------------------
-# Stub streamlit so modules decorated with @st.cache_data load without a
-# running Streamlit server.  setdefault preserves the real module if it was
-# already imported (e.g. by an IDE plugin).
-# ---------------------------------------------------------------------------
-if "streamlit" not in sys.modules:
-    _st = types.ModuleType("streamlit")
-    _st.cache_data = lambda **kw: (lambda f: f)
-    sys.modules["streamlit"] = _st
 
 
 # ---------------------------------------------------------------------------
