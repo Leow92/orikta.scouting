@@ -4,11 +4,11 @@
   {"kind": "missing_context", "case": "Et le deuxième alors ?", "language": "fr", "review_notes": "referent missing without prior observation"},
   {"kind": "missing_context", "case": "Is the kid from the academy ready?", "language": "en", "review_notes": "no name, no criteria"},
   {"kind": "two_way", "case": "Who's better: Doué or the best young winger in Ligue 1?", "language": "en", "review_notes": "compare vs discover — one named player, one criteria slot"},
-  {"kind": "two_way", "case": "Best replacement for our injured striker", "language": "en", "review_notes": "similar needs a name, discover needs criteria — neither given"},
+  {"kind": "missing_context", "case": "Best replacement for our injured striker", "language": "en", "review_notes": "RECLASSIFIED (adjudication): two_way → missing_context — similar needs a named player, discover needs criteria; the missing piece is WHICH striker is injured (prior-turn context), not the tool choice"},
   {"kind": "two_way", "case": "Give me something like last year's report on Cherki", "language": "en", "review_notes": "analyze vs trend — refresh or comparison"},
   {"kind": "two_way", "case": "Cherki vs his own hype", "language": "en", "review_notes": "compare/trend/analyze all defensible"},
-  {"kind": "two_way", "case": "On garde qui, pour finir ?", "language": "fr", "review_notes": "shortlist view vs discover vs conversational"},
-  {"kind": "two_way", "case": "The usual suspects in Ligue 1", "language": "en", "review_notes": "shortlist view vs discover"},
-  {"kind": "two_way", "case": "Compare the top two", "language": "en", "review_notes": "compare needs names only discover could produce"},
-  {"kind": "two_way", "case": "Montre-moi le meilleur, en version courte", "language": "fr", "review_notes": "analyze vs discover — 'the best' of what?"}
+  {"kind": "missing_context", "case": "On garde qui, pour finir ?", "language": "fr", "review_notes": "RECLASSIFIED (adjudication): two_way → missing_context — 'keep WHO' presupposes a prior candidate list; without the prior turns no tool is callable, the missing piece is context"},
+  {"kind": "missing_context", "case": "The usual suspects in Ligue 1", "language": "en", "review_notes": "RECLASSIFIED (adjudication): two_way → missing_context — 'the usual suspects' presupposes a prior list/observation; without that context neither shortlist-view nor discover is determinable"},
+  {"kind": "chained", "case": "Compare the top two", "language": "en", "review_notes": "RECLASSIFIED (adjudication): two_way → chained — the production router prompt plans discover first (get the top two), then compare on the returned names; a multi-tool chain, not a single-tool ambiguity"},
+  {"kind": "missing_context", "case": "Montre-moi le meilleur, en version courte", "language": "fr", "review_notes": "RECLASSIFIED (adjudication): two_way → missing_context — 'le meilleur' has no referent; the missing piece is the prior observation or list that would define it, not the tool choice"}
 ]

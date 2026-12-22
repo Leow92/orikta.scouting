@@ -4,6 +4,11 @@ Measures whether Orikta calls the right tool, and whether cfar improves
 reliability through calibrated acceptance or abstention. **Offline only —
 no production routing changes, no guardrail claims.**
 
+**Status: tranche-1 resubmission.** The first tranche-1 attempt was
+REJECTED in adjudication (commit `3c01ea5`); datasets were reauthored,
+the audit rewritten, and the package re-submitted. Nothing is frozen,
+calibrated, or scored until the resubmission is approved.
+
 ## Frozen decisions
 
 | Decision | Value |
@@ -11,32 +16,52 @@ no production routing changes, no guardrail claims.**
 | Jev model | `jev-1.16.0` (pinned; response model mismatch = hard error) |
 | FA budget | 0.05 per tool — **exploratory pilot only**, not a standard budget, no system-wide guarantee |
 | cfar arm policy | zero/multiple triggers → abstain; never fall back to argmax or the router |
+| Claim scope | conditional single-tool routing; classification-only (no argument-generation claims) |
 | Scoring | one Choice question `tool`, 6 options; full distribution preserved |
-| Calibration API | `cfar.calibrate_from_texts` / `validate_from_texts` (case-hash contamination checks) |
-| Cache | shared disk cache across all six route scorers, keyed by (model, adapter version, query) |
+| Calibration API | `cfar.calibrate_from_texts` / `validate_from_texts` with `prompts=` + `scorer_identity=`; `verify_identity(strict=True)`; contamination-refusing validation |
+| Cache | shared disk cache across all six route scorers, keyed by (model, adapter version, prompt hash, query) |
 
-## Workflow
+## Adjudicated workflow
 
 ```
-phase A (now)     run_dev.py        → dev-set confusion matrix + score
-                                    distributions → USER GATE
-phase B (after)   author + adjudicate calibration.json / heldout.json
-                  (600+600 preferred; 300+300 = explicitly exploratory)
-phase C           run_pilot.py      → thresholds, 3 arms, FA rates,
-                                    exact CIs, sanitized report, GO/NO-GO
+gates (passed)   run_dev.py        → 60/60 engineering gate
+                run_hard_gate.py  → 96.2% hard-case gate (errors abstainable)
+tranche-1        audit_datasets.py → BLOCKING dataset audit (0 findings)
+(resubmitted)    ADJUDICATION.md   → changed-case log, this resubmission
+                ANALYSIS_PLAN.md  → pre-registered plan
+                ── user re-adjudication of the resubmission ──
+only after       freeze_splits.py  → manifest (incl. adjudication hash)
+approval         run_pilot.py      → thresholds, 3 arms, FA rates,
+                                   exact CIs, review diagnostics
+tranche-2        author 540+600 fresh → same audit + freeze protocol
+                 → only on explicit approval of the tranche-1 report
 ```
 
-Dev queries (60, 10/tool, EN+FR, boundary pairs) are **excluded** from
-calibration and held-out. `evals/golden_queries.json` stays
-regression-only — never used for calibration or validation.
+Dev (60) and dev_hard (78 + 12) are **excluded** from calibration and
+held-out; they are audit reference sets and already-spent gates.
+`evals/golden_queries.json` stays regression-only — never used for
+calibration or validation. The review/missing-context set is a
+persistent diagnostic set (it reuses the dev_hard ambiguous cases by
+design) — never independent held-out evidence.
 
 ## Commands
 
 ```bash
 cd evals/cfar_pilot
-TYPESAFE_API_KEY=… python -m run_dev   # phase A — the gate
-TYPESAFE_API_KEY=… python -m run_pilot # phase C — after datasets exist
+../../.venv/bin/python -m audit_datasets   # blocking audit — must be clean
+TYPESAFE_API_KEY=… ../../.venv/bin/python -m freeze_splits  # after approval
+TYPESAFE_API_KEY=… ../../.venv/bin/python -m run_pilot      # after freeze
 ```
+
+## Documents
+
+| File | Role |
+|---|---|
+| `ADJUDICATION.md` | Changed-case log for this resubmission (freeze-hashed) |
+| `ANALYSIS_PLAN.md` | Pre-registered arms, metrics, STOP conditions, tranche gates |
+| `DATASET_PROTOCOL.md` | Authoring rules: strata, balance, boundary taxonomy |
+| `LABELING_GUIDE.md` | Labeling rules per tool and boundary pair |
+| `audit_datasets.py` | The blocking audit (templates, overlaps, near-dups, prompt variants) |
 
 ## Secrets & artifacts
 
@@ -46,8 +71,14 @@ are gitignored.
 
 ## Honest-reporting rules
 
-- `over_budget` fails the pilot; `inconclusive` is not a pass.
-- Recall intervals at 100 H1 per tool are wide — report them as they are.
+- The 0.05 budget is exploratory: `over_budget` is reported per tool
+  with exact CIs — it is a flag for the adjudicator, not a self-applied
+  pass/fail.
+- An arm is never summarized by one number: coverage, accepted
+  precision, and per-tool results are reported jointly.
+- `inconclusive` is not a pass. Wide intervals are reported as they are.
 - Do not claim improved routing from threshold calibration alone; the
   held-out tool labels are the source of truth.
-- Any tuning after seeing held-out results requires a fresh held-out split.
+- Any tuning after seeing held-out results requires a fresh held-out
+  split. Any scorer-prompt change re-runs the dev gate and re-authors
+  the held-out split.
