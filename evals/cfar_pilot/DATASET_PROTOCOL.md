@@ -68,14 +68,49 @@ tranche-1 distributions are:
 - Language: 30 EN / 30 FR per split, 5 EN + 5 FR per tool per split.
 - Boundary pairs (each reported separately, denominators from case
   `boundary` metadata): analyze↔trend, analyze↔compare,
-  analyze↔similar, similar↔discover, discover↔shortlist. Tranche-1
-  tagged counts — cal 5/5/2/5/6, held 6/5/2/3/6. Adversarial
+  analyze↔similar, similar↔discover, discover↔shortlist,
+  compare↔trend, compare↔shortlist (round-3.1 additions —
+  H56/H57/H58 carried wrong pair labels; C45's disputed
+  similar-discover label was nulled). Tranche-1
+  tagged counts — cal 5/5/2/4/6 (+0/+0), held 6/3/2/3/5 (+2/+1).
+  Adversarial
   borrowings differ across splits (cal analyze borrows compare
   vocabulary, held analyze borrows trend phrasing; cal trend carries
   zero adversarial cases, held two; cal sl borrows `cherche`, held sl
   borrows `compare`).
 - Tranche 1 = 60+60 (10 per tool per split). Tranches 2+ add 540+540
   only after tranche-1 checks pass and the owner approves.
+
+## Round-3.1 iteration-1 amendment (owner-ratified 2026-12-23, recorded BEFORE any freeze)
+
+Scope change, recorded before any freeze or scoring — rules do not
+change after results are seen:
+
+1. **Objective defects fixed/excluded** (iteration 1): C35's
+   args/text mismatch resolved; 8 high-similarity split migrations
+   reworded (C50, C58, C43, C59, C27, H5, H26, H20); all 18
+   template-exact rejected-round-2 reuses eliminated; H15 excluded
+   (verbatim migration) with a fresh replacement. C45's boundary
+   stays null (owner decision 2026-12-23).
+2. **High-risk similarity rows** (seq ≥ 0.80 vs the rejected
+   fixture) manually reviewed and recorded in
+   `artifacts/round31_iteration1_report.json`; the remaining
+   non-exact reuses are reported, non-blocking. A sensitivity
+   analysis excluding the 5 affected clusters
+   (an-adv-compare, an-rolefit, cp-fit, si-equivalent,
+   tr-adv-analyse-fr) shows every tool retains ≥ 5 cases per split
+   and all four strata remain represented — the design does not
+   hinge on reuse-affected material.
+3. **Strata re-adjudication**: a fresh blind review was obtained
+   (isolated reviewer, no label exposure; prompt and response in
+   `artifacts/strata_blind_review_prompt.txt`). 9 of 12 readings
+   disagree with the current labels; they are recorded, NOT
+   applied — applying them breaks the 24/18/12/6 balance and
+   cascades into compensating edits. Owner ratification is an
+   iteration-2 gate.
+4. **Iteration-1 polishing stops here** (owner directive): no
+   further rewording solely to make the package look cleaner.
+   Remaining issues are versioned in `ITERATION2_BACKLOG.md` v1.
 
 ## Cluster taxonomy (tranche 1)
 
@@ -160,6 +195,17 @@ freeze. Checks:
 - **Cluster checks** — every case carries a cluster ID
   (`cluster-missing`); no cluster appears in both splits
   (`cluster-overlap`).
+- **Candidate-pair report (owner-ratified, round 3)** — automatic
+  blockers are unchanged (exact normalized duplicates,
+  same-player-intent, ref-player-overlap, cluster-overlap, mirrored
+  design). In addition the audit emits every cross-split pair with
+  slot-normalized seq in [0.55, 0.70) as a CANDIDATE — 26 on the
+  current datasets, a bounded workload — for owner disposition
+  (reword / accept-as-coverage) recorded in the audit artifact before
+  freeze. Candidates are not findings; neither reviewer holds a
+  semantic veto. The normalization code and its inputs
+  (`audit_datasets.py` + the dataset files) are pinned by hash in
+  the freeze manifest.
 - Intentional review↔dev_hard reuse is recorded as a documented
   exemption, not a finding.
 

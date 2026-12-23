@@ -109,8 +109,8 @@ class TestCacheKey:
 class TestPromptFreeze:
     def test_prompt_loads_from_canonical_file(self):
         import tool_options as to
-        assert to.ADAPTER_VERSION == "tool-router-v0.1"
-        assert to._PROMPT_FILE.name == "tool_router_v0.1.json"
+        assert to.ADAPTER_VERSION == "tool-router-v0.2"
+        assert to._PROMPT_FILE.name == "tool_router_v0.2.json"
 
     def test_criteria_cover_exactly_the_six_tools(self):
         assert set(CRITERIA) == set(TOOLS)
@@ -138,6 +138,9 @@ class TestPromptFreeze:
 # ------------------------------------------------------------------ #
 import audit_datasets  # noqa: E402
 import freeze_splits   # noqa: E402
+import jev_client      # noqa: E402
+import estimator_bakeoff  # noqa: E402
+import run_exploration  # noqa: E402
 import run_pilot       # noqa: E402
 import json            # noqa: E402
 from collections import Counter  # noqa: E402
@@ -502,6 +505,36 @@ class TestRunPilotMetrics:
         assert m["per_tool"]["trend"]["joint_correctness"] == \
             pytest.approx(1.0)
 
+    def test_per_tool_coverage_ci95(self):
+        # round-3.1 backlog item 5: per-tool coverage carries a
+        # Clopper-Pearson CI, not a bare proportion
+        m = run_pilot._arm_metrics(
+            "x", ["analyze"] * 3 + ["trend"] * 7,
+            ["analyze", "analyze", "trend"] + ["trend"] * 7,
+            abstain=[False, False, True] + [False] * 7)
+        pt = m["per_tool"]["analyze"]
+        assert pt["coverage"] == pytest.approx(2 / 3)
+        assert pt["coverage_ci95"][0] <= 2 / 3 <= pt["coverage_ci95"][1]
+        assert pt["coverage_ci95"][0] > 0.0
+        assert pt["coverage_ci95"][1] < 1.0     # 2/3, not 0/1 or n/n
+        full = m["per_tool"]["trend"]
+        assert full["coverage"] == pytest.approx(1.0)
+        assert full["coverage_ci95"][1] == pytest.approx(1.0)
+        assert full["coverage_ci95"][0] < 1.0
+
+    def test_paired_cluster_bootstrap_effect_size(self):
+        # round-3.1 backlog item 5: paired effect sizes with CIs —
+        # the same cluster resample carries both arms
+        clusters = ["a", "a", "b", "b", "c", "c"]
+        ok1 = [True, True, True, False, True, False]   # 4/6
+        ok2 = [True, False, True, False, False, False]  # 2/6
+        boot = run_pilot._paired_cluster_bootstrap(clusters, ok1, ok2)
+        assert boot["n_clusters"] == 3
+        assert boot["ci95"][0] <= boot["ci95"][1]
+        # identical arms: difference exactly zero in every replicate
+        same = run_pilot._paired_cluster_bootstrap(clusters, ok1, ok1)
+        assert same["ci95"] == [0.0, 0.0]
+
     def test_joint_and_coverage_clopper_pearson_cis(self):
         m = run_pilot._arm_metrics(
             "x", ["analyze"] * 8 + ["trend"] * 2,
@@ -642,6 +675,11 @@ class TestFreezeProtocol:
         manifest = freeze_splits.build_manifest()
         assert "adjudication_sha256" in manifest
         assert "analysis_plan_sha256" in manifest   # round-2 blocker
+        # round-3.1 backlog item 6: review set + audit/runner code
+        # are frozen too
+        assert "review_set_sha256" in manifest
+        assert "audit_code_sha256" in manifest
+        assert "runner_code_sha256" in manifest
         # simulate the owner approval + what freeze_splits.main()
         # augments: the approval references the CURRENT adjudication
         # doc, and the manifest pins the approval artifact itself
@@ -671,6 +709,37 @@ class TestFreezeProtocol:
             json.dumps(manifest))
         with pytest.raises(SystemExit, match="freeze violated"):
             run_pilot._verify_freeze()
+
+    def test_cache_attestation_both_roots(self, tmp_path):
+        """Round-3.1 backlog item 6: freeze refuses if ANY held-out
+        query has a cache entry in EITHER root, under any known
+        (adapter, prompt) identity."""
+        import hashlib
+        from tool_options import JEV_MODEL
+        heldout = [{"case": "Held-out probe query?"}]
+        roots = {"cache": tmp_path / "cache",
+                 "cache_exploration": tmp_path / "cache_exploration"}
+        for r in roots.values():
+            r.mkdir(parents=True)
+        # clean: attestation passes and reports zero
+        att = freeze_splits._assert_heldout_caches_clean(
+            heldout=heldout, roots=roots)
+        assert att["heldout_entries_found"] == 0
+        assert att["checked_roots"] == ["cache", "cache_exploration"]
+        # plant a held-out entry under the historical v0.1 identity
+        key = hashlib.sha256(
+            f"{JEV_MODEL}|tool-router-v0.1|fa85a77704456dee|"
+            "Held-out probe query?".encode()).hexdigest()
+        (roots["cache_exploration"] / f"{key}.json").write_text("{}")
+        with pytest.raises(SystemExit, match="held-out"):
+            freeze_splits._assert_heldout_caches_clean(
+                heldout=heldout, roots=roots)
+        # same entry in the confirmatory root also refuses
+        (roots["cache_exploration"] / f"{key}.json").unlink()
+        (roots["cache"] / f"{key}.json").write_text("{}")
+        with pytest.raises(SystemExit, match="held-out"):
+            freeze_splits._assert_heldout_caches_clean(
+                heldout=heldout, roots=roots)
 
     def test_freeze_refuses_resubmission_status_and_self_freeze(
             self, tmp_path, monkeypatch):
@@ -706,3 +775,268 @@ class TestFreezeProtocol:
             json.dumps(approval))
         assert freeze_splits._require_owner_approval(
             adjudication_p) == approval
+
+
+class TestExplorationEnforcement:
+    """Owner requirements before pass 1: the exploration track must
+    be mechanically enforceable — 198-query allowlist with the review
+    duplicates excluded, a separate cache root, held-out guards, a
+    persistent ledger with a pre-attempt cap stop, and pass
+    authorization beyond pass 1."""
+
+    def test_allowlist_198_excludes_review_duplicates(self):
+        cases = run_exploration._load_allowlist()
+        assert len(cases) == 198
+        assert Counter(s for s, _ in cases) == \
+            Counter({"calibration": 60, "dev": 60, "dev_hard": 78})
+        texts = {c["case"] for _, c in cases}
+        held, rev = run_exploration._heldout_review_queries()
+        assert texts & held == set()
+        assert texts & rev == set()
+
+    def test_exploration_cache_root_is_separate(self):
+        q = "Who plays like Bellingham?"
+        exp_p = run_exploration._exp_cache_path(q)
+        assert exp_p.parent == run_exploration._EXP_CACHE
+        assert run_exploration._EXP_CACHE != jev_client._CACHE_DIR
+        assert exp_p != jev_client._cache_path(q)
+
+    def test_heldout_guard_trips_on_cached_heldout_query(
+            self, tmp_path, monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_CACHE", tmp_path)
+        held, _ = run_exploration._heldout_review_queries()
+        p = run_exploration._exp_cache_path(sorted(held)[0])
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("{}")
+        with pytest.raises(SystemExit, match="held-out"):
+            run_exploration._assert_heldout_clean(
+                [run_exploration.prompt_hash()], scan_log=False)
+
+    def test_attempt_log_scan_trips_on_review_query(
+            self, tmp_path, monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        _, rev = run_exploration._heldout_review_queries()
+        tmp_path.mkdir(exist_ok=True)
+        (tmp_path / "attempts.jsonl").write_text(
+            json.dumps({"query": sorted(rev)[0], "outcome": "ok"}) + "\n")
+        with pytest.raises(SystemExit, match="review-set"):
+            run_exploration._assert_heldout_clean([], scan_log=True)
+
+    def test_pre_attempt_cap_stop(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        state = run_exploration._new_ledger()
+        state["passes"]["1"] = {"cap_attempts": 1, "attempts": 1}
+        state["attempts_total"] = 1
+        with pytest.raises(SystemExit, match="cap reached"):
+            run_exploration._reserve_attempt(state, "1")
+
+    def test_track_ceiling_and_checkpoint_stop(self, tmp_path,
+                                               monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        state = run_exploration._new_ledger()
+        state["passes"]["9"] = {"cap_attempts": 9999, "attempts": 0}
+        state["attempts_total"] = state["track_cap_attempts"]
+        with pytest.raises(SystemExit, match="track ceiling"):
+            run_exploration._reserve_attempt(state, "9")
+        state["attempts_total"] = state["checkpoint_at"]
+        with pytest.raises(SystemExit, match="checkpoint"):
+            run_exploration._reserve_attempt(state, "9")
+
+    def test_ledger_persists_across_processes(self, tmp_path,
+                                              monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        state = run_exploration._new_ledger()
+        state["attempts_total"] = 7
+        run_exploration._save_ledger(state)
+        assert run_exploration._load_ledger()["attempts_total"] == 7
+
+    def test_pass_beyond_1_requires_owner_authorization(
+            self, tmp_path, monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        assert run_exploration._authorize_pass(1)["cap_attempts"] == 250
+        with pytest.raises(SystemExit, match="authorization"):
+            run_exploration._authorize_pass(2, "psha", "snapsha")
+        valid = {"pass": 2, "approved_by": "owner",
+                 "cap_attempts": 300, "retry_allowance": 2,
+                 "prompt_sha256_16": "psha",
+                 "snapshot_sha256_16": "snapsha",
+                 "pricing": {"usd_per_1k_input_tokens": 0.001,
+                             "usd_per_1k_output_tokens": 0.002},
+                 "usd_ceiling": 5.0}
+        (tmp_path / "pass_authorization.json").write_text(
+            json.dumps(valid))
+        auth = run_exploration._authorize_pass(2, "psha", "snapsha")
+        assert auth["cap_attempts"] == 300
+        # every owner-required field is individually enforced
+        for field in ("retry_allowance", "usd_ceiling", "pricing",
+                      "prompt_sha256_16", "snapshot_sha256_16"):
+            bad = dict(valid)
+            bad.pop(field)
+            (tmp_path / "pass_authorization.json").write_text(
+                json.dumps(bad))
+            with pytest.raises(SystemExit):
+                run_exploration._authorize_pass(2, "psha", "snapsha")
+        # a stale prompt/snapshot binding refuses
+        (tmp_path / "pass_authorization.json").write_text(
+            json.dumps(valid))
+        with pytest.raises(SystemExit, match="prompt"):
+            run_exploration._authorize_pass(2, "other", "snapsha")
+        with pytest.raises(SystemExit, match="snapshot"):
+            run_exploration._authorize_pass(2, "psha", "other")
+
+    def test_usd_ceiling_stops_before_next_attempt(self, tmp_path,
+                                                    monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        state = run_exploration._new_ledger()
+        state["passes"]["2"] = {"cap_attempts": 250, "attempts": 5,
+                                "usd_ceiling": 1.0, "usd_spent": 1.0}
+        with pytest.raises(SystemExit, match="USD ceiling"):
+            run_exploration._reserve_attempt(state, "2")
+
+    def test_retry_allowance_zero_is_single_attempt(self, tmp_path,
+                                                    monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        state = run_exploration._new_ledger()
+        state["passes"]["2"] = {
+            "cap_attempts": 250, "attempts": 0, "retry_allowance": 0,
+            "pricing": {"usd_per_1k_input_tokens": 1.0,
+                        "usd_per_1k_output_tokens": 1.0},
+            "usd_ceiling": 100.0, "usd_spent": 0.0}
+
+        def _boom(*a, **k):
+            raise run_exploration.requests.RequestException("down")
+        monkeypatch.setattr(run_exploration.requests, "post", _boom)
+        monkeypatch.setattr(run_exploration.time, "sleep",
+                            lambda s: None)
+        with pytest.raises(JevError, match="after 1 attempts"):
+            run_exploration._exp_post("q", "key", state, "2",
+                                      "psha", "snapsha")
+        assert state["passes"]["2"]["attempts"] == 1
+
+    def test_snapshot_only_mode_writes_snapshot_zero_calls(
+            self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        monkeypatch.setattr(run_exploration.sys, "argv",
+                            ["run_exploration", "--snapshot-only"])
+        monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+        run_exploration.main()      # must NOT require the API key
+        out = capsys.readouterr().out
+        assert "prompt_sha256_16" in out
+        assert "snapshot_sha256_16" in out
+        assert len(list((tmp_path / "snapshots").glob("*.json"))) == 1
+
+    def test_crashed_pass_resumes_only_same_prompt_and_snapshot(
+            self, tmp_path, monkeypatch):
+        monkeypatch.setattr(run_exploration, "_EXP_DIR", tmp_path)
+        state = run_exploration._new_ledger()
+        psha = run_exploration.prompt_hash()
+        state["passes"]["1"] = {"cap_attempts": 250, "attempts": 10,
+                                "prompt_sha": psha,
+                                "snapshot_sha": "snap1",
+                                "status": "running"}
+        assert run_exploration._resolve_pass(
+            state, psha, "snap1") == ("1", state["passes"]["1"])
+        with pytest.raises(SystemExit, match="prompt changed"):
+            run_exploration._resolve_pass(state, "deadbeef0000ffff",
+                                          "snap1")
+        with pytest.raises(SystemExit, match="snapshot changed"):
+            run_exploration._resolve_pass(state, psha, "snap2")
+
+    def test_parse_exp_validates_like_the_client(self):
+        probs, in_tok, out_tok = run_exploration._parse_exp(_payload())
+        assert set(probs) == set(TOOLS)
+        assert in_tok == 120 and out_tok == 12
+        with pytest.raises(JevError, match="model mismatch"):
+            run_exploration._parse_exp(_payload(model="jev-latest"))
+        with pytest.raises(JevError, match="probabilities"):
+            run_exploration._parse_exp(
+                {"model": JEV_MODEL,
+                 "answers": {"tool": {"type": "choice"}}})
+
+    def test_snapshot_pins_all_inputs(self):
+        h = run_exploration._snapshot_hashes()
+        assert set(h) == {
+            "EXPLORATION_PROTOCOL.md", "PASS2_ANALYSIS_PLAN.md",
+            "datasets/calibration.json",
+            "datasets/dev.json", "datasets/dev_hard.json",
+            "run_exploration.py", "jev_client.py", "tool_options.py",
+            "cfar_version"}
+        assert all(len(v) == 16 for k, v in h.items()
+                   if k != "cfar_version")
+
+    def test_refuses_without_api_key(self, monkeypatch):
+        # the accidental pass-1 start came from verifying this live with
+        # `env -u` — load_dotenv() re-injected the key from .env.  The
+        # no-key path is a TEST, never a live command.
+        monkeypatch.setenv("TYPESAFE_API_KEY", "")
+        with pytest.raises(SystemExit, match="TYPESAFE_API_KEY"):
+            run_exploration.main()
+
+    def test_route_spread_flags_constant_h0(self):
+        # E1 finding from pass 1: saturated scores make a route's H0
+        # a point mass — the spread report must surface it
+        def dist(**over):
+            d = {t: 0.0 for t in TOOLS}
+            d.update(over)
+            return d
+
+        cal = [{"case": "q1", "expected_tool": "analyze"},
+               {"case": "q2", "expected_tool": "analyze"},
+               {"case": "q3", "expected_tool": "compare"}]
+        by_query = {"q1": dist(analyze=0.9, compare=0.0),
+                    "q2": dist(analyze=0.8, compare=0.0),
+                    "q3": dist(analyze=0.1, compare=0.9)}
+        spread = run_exploration._route_spread(cal, by_query)
+        assert spread["compare"]["h0_constant"] is True
+        assert spread["compare"]["h0_distinct"] == 1
+        assert spread["compare"]["h1_min"] == pytest.approx(0.9)
+        assert spread["analyze"]["h1_min"] == pytest.approx(0.8)
+
+
+class TestEstimatorBakeoff:
+    """Owner item 1 (2026-12-23): the nonparametric fallback must
+    report finite-sample uncertainty, never a manufactured 0.05
+    threshold.  50 H0 cases cannot certify 0.05 at 95% confidence
+    even with zero observed activations."""
+
+    def test_cp_bound_at_zero_exceedances(self):
+        b50 = estimator_bakeoff._cp_upper_bound(0, 50)
+        assert b50 == pytest.approx(0.0582, abs=1e-3)
+        assert b50 > 0.05          # the owner's statistical catch
+        assert estimator_bakeoff._cp_upper_bound(
+            0, 450) == pytest.approx(0.00665, abs=1e-4)
+
+    def test_min_n_certifying_target(self):
+        n = estimator_bakeoff._min_n_for_target()
+        assert n == 59
+        assert estimator_bakeoff._cp_upper_bound(0, n) <= 0.05
+        assert estimator_bakeoff._cp_upper_bound(0, n - 1) > 0.05
+
+    def test_max_exceedances_certified_at_n450(self):
+        k = estimator_bakeoff._max_exceedances_certified(450)
+        assert k >= 10            # tranche-2 headroom
+        assert estimator_bakeoff._cp_upper_bound(k, 450) <= 0.05
+        assert estimator_bakeoff._cp_upper_bound(k + 1, 450) > 0.05
+
+    def test_nonparam_route_constant_h0(self):
+        res = estimator_bakeoff._nonparam_route([0.0] * 50,
+                                                [0.99] * 10)
+        assert res["perfectly_separated"] is True
+        assert res["zero_exceedance_threshold"] == 0.0
+        assert res["observed_pfa_at_zero_exceedance"] == 0.0
+        assert res["h1_recall_at_zero_exceedance"] == 1.0
+        assert res["certifies_target"] is False
+        assert res["cp95_upper_bound"] == pytest.approx(0.0582,
+                                                        abs=1e-3)
+
+    def test_nonparam_route_spread_h0_still_not_certifiable(self):
+        # even a perfectly separated route with spread H0 cannot
+        # certify 0.05 at n=50 — separation is not certification
+        h0 = [i / 200 for i in range(50)]
+        res = estimator_bakeoff._nonparam_route(h0, [0.9] * 10)
+        assert res["perfectly_separated"] is True
+        assert res["certifies_target"] is False
+
+    def test_nonparam_route_rejects_empty_inputs(self):
+        with pytest.raises(ValueError):
+            estimator_bakeoff._nonparam_route([], [0.9])

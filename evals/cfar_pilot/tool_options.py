@@ -3,7 +3,7 @@
 # The six routing targets and the canonical Jev scorer prompt.
 #
 # The prompt (instructions + criteria) lives in a canonical versioned JSON
-# file — prompts/tool_router_v0.1.json — the single source of truth, on
+# file — prompts/tool_router_v0.2.json — the single source of truth, on
 # the same pattern as the repo's .j2 prompt artifacts.  This module loads
 # and validates it; nothing prompt-related is defined in code.
 #
@@ -25,7 +25,7 @@ JEV_MODEL = "jev-1.16.0"          # pinned; never a moving alias
 
 TOOLS = ["analyze", "compare", "similar", "discover", "shortlist", "trend"]
 
-_PROMPT_FILE = Path(__file__).parent / "prompts" / "tool_router_v0.1.json"
+_PROMPT_FILE = Path(__file__).parent / "prompts" / "tool_router_v0.2.json"
 
 
 def _load_prompt() -> dict:

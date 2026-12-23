@@ -1,0 +1,294 @@
+{
+  "_status": "OWNER_REVIEW_PROPOSAL_NOT_FREEZE_VALID",
+  "_help": "Proposed round-3.1 owner dispositions. Do not rename this to candidate_dispositions.json or use it to pass the freeze gate until every reworded/excluded edit has been applied and the audits are clean.",
+  "_implementation_rules": [
+    "Apply every required_edit exactly, then record the resulting text hash in the implementation evidence.",
+    "Preserve split, tool, language, stratum, boundary, and cluster unless a metadata change is explicitly approved. Recheck strata and tool balance after every edit.",
+    "If a replacement no longer supports its targeted metadata, stop and return that case for owner review. Do not silently relabel it or make compensating edits just to preserve quotas.",
+    "Rerun automatic blockers, candidate pairs, rejected-reuse detection, mirroring, negative controls, and network-blocked tests.",
+    "Only after those checks pass may the agent transpose these decisions into the final candidate_dispositions.json and recompute the snapshot."
+  ],
+  "_open_governance_issues": [
+    "The blind strata re-adjudication must be redone by a fresh reviewer. This reviewer was exposed to historical stratum labels while checking prior evidence, so no strata assignments from this reviewer are valid as blind evidence.",
+    "C45 remains undecided because its case notes were not supplied with this batch.",
+    "The supplied audit also contains non-exact rejected_reuse rows outside the 36-id template, including C50~R-held45 (seq 0.9114, migration true), C58~R-held58 (0.8966, migration true), H42~R-held33 (0.8791), and C43~R-held42 (0.8718, migration true). Before freeze, extend the disposition sheet to these rows or record an owner-approved rule explaining why they are not blocking. Do not let the automatic clean audit silently omit them."
+  ],
+  "_labels": {
+    "d25c537b79aa209a": "C54xH56",
+    "aa681102fa53a41a": "C60xH1",
+    "52c325682b05c45d": "C24xH2",
+    "4b149c3de94c67fe": "C24xH45",
+    "8e51abf12c6355b5": "C40xH23",
+    "027260cdb205500c": "C55xH21",
+    "0c746e61b9d06aa0": "C44xH26",
+    "ab57bedc85f6ff57": "C20xH43",
+    "32428eb748fe46d8": "C33xH13",
+    "03dd150ed79a81f9": "C52xH9",
+    "b65f191f69568ef0": "C31xH18",
+    "0ae89c499a49f863": "C25xH40",
+    "d1a1b5c4a2a2013c": "C29xH40",
+    "75a8db0c29c7c141": "C26xH8",
+    "28c341230ae78a6d": "C31xH42",
+    "a23bfc62cbedddf7": "C58xH35",
+    "49125b377aa25776": "C24xH8",
+    "6c32885af139a633": "C24xH30",
+    "22142f824692ca8a": "C11~R-cali11",
+    "a159ff4b7e435966": "C12~R-cali12",
+    "c92a240a1af92c40": "C23~R-cali21",
+    "5c6a8e6fdb5e4046": "C35~R-cali38",
+    "ceb4a4cce0b65125": "C42~R-cali49",
+    "150055ccf2308702": "C51~R-cali51",
+    "e846ef0415858913": "C52~R-cali52",
+    "45454f20bced07fb": "C54~R-cali57",
+    "4fdb92883a874aa2": "C55~R-cali55",
+    "94a7112f07d2d4c6": "C56~R-cali54",
+    "6ed10b2c5cf9e42d": "C60~R-cali60",
+    "c1a33d63cc41d354": "H11~R-held14",
+    "42302f2be49d90d2": "H15~R-cali43",
+    "3185e74be8798825": "H19~R-held34",
+    "a79ad14373ef0c9e": "H21~R-held53",
+    "8363fcf59d8311c0": "H31~R-held36",
+    "3d369e34f58edf1f": "H49~R-held9",
+    "3828bb50a4e7521f": "H9~R-held52"
+  },
+  "dispositions": {
+    "d25c537b79aa209a": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Both cases are shortlist view intents, but they deliberately occupy different design cells: C54 is near-boundary discover-shortlist, while H56 is adversarial compare-shortlist after its boundary correction. Retain as documented adversarial-borrowing coverage, report this pair separately, and recheck it after C54's independent rejected-reuse reword."
+    },
+    "aa681102fa53a41a": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Viewing or searching favorites versus adding a named player to favorites are different shortlist operations."
+    },
+    "52c325682b05c45d": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Both are comparisons, but the decision criterion and role differ: right-back containment versus midfield tempo. Keep as distinct compare coverage."
+    },
+    "4b149c3de94c67fe": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Right-back containment versus big-shirt mentality are different comparison criteria, with no shared entity or specific metric template."
+    },
+    "8e51abf12c6355b5": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Archetype matching for Gallagher is similar; an age-and-position keeper leaderboard is discover. Shared Big 5 scope is not shared intent."
+    },
+    "027260cdb205500c": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Both ask to view the saved list and are cross-split paraphrases. Both cases also have rejected-reuse dispositions.",
+      "required_edit": "Apply the coordinated C55 and H21 replacements specified in their rejected-reuse entries, then rerun the pair audit."
+    },
+    "0c746e61b9d06aa0": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Discover intent differs by position, age constraint, league, and tracking versus list-building criteria."
+    },
+    "ab57bedc85f6ff57": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Change since a first season versus what remains of a prior club period are different trend windows and verdicts."
+    },
+    "32428eb748fe46d8": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Both ask for players in a named player's mold with no meaningful scope or intent difference.",
+      "required_edit": "Replace C33 with: \"Bernardo Silva's technical profile is the template. Who else fits it?\" Preserve near-boundary, similar-discover, and si-style metadata. If the new wording reads clear-cut, stop and return it for owner review rather than silently relabeling. Keep H13 unchanged, then rerun the pair audit."
+    },
+    "03dd150ed79a81f9": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Both express adding one named player to a saved list. Both cases also have rejected-reuse dispositions.",
+      "required_edit": "Apply the coordinated C52 and H9 replacements specified in their rejected-reuse entries, then rerun the pair audit."
+    },
+    "b65f191f69568ef0": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "A similar-player search for De Bruyne versus a two-keeper comparison is different tool intent."
+    },
+    "0ae89c499a49f863": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Double-pivot fit versus per-90 creation are distinct compare criteria."
+    },
+    "d1a1b5c4a2a2013c": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "A recruitment-value verdict versus per-90 creation are distinct compare criteria."
+    },
+    "75a8db0c29c7c141": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Centre-back confidence versus penalty-box impact are distinct compare criteria."
+    },
+    "28c341230ae78a6d": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Both seek the nearest players to a named midfielder's profile.",
+      "required_edit": "Replace C31 with: \"Which midfielders replicate De Bruyne's playing role?\" Keep H42 and its Big 5 scope unchanged, then rerun the pair audit."
+    },
+    "a23bfc62cbedddf7": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Keeping a player for January is shortlist add; clearing the list is shortlist clear. The operations are opposite despite the shared month."
+    },
+    "49125b377aa25776": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Right-back containment versus penalty-box impact are distinct compare criteria."
+    },
+    "6c32885af139a633": {
+      "disposition": "acceptable",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Right-back containment versus attack initiation are distinct compare criteria."
+    },
+    "22142f824692ca8a": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 calibration template.",
+      "required_edit": "Replace with: \"How has Olise's game changed between last season and this one?\""
+    },
+    "a159ff4b7e435966": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 calibration template.",
+      "required_edit": "Replace with: \"Les chiffres d'Eze confirment-ils sa progression sur cette saison ?\""
+    },
+    "c92a240a1af92c40": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 calibration template.",
+      "required_edit": "Replace with: \"Give me the Isak versus Gyökeres head-to-head.\""
+    },
+    "5c6a8e6fdb5e4046": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 calibration template.",
+      "required_edit": "Replace with: \"Livramento is unavailable. Which defenders should be on our radar?\""
+    },
+    "ceb4a4cce0b65125": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Normalized template-exact reuse of rejected round-2 phrasing.",
+      "required_edit": "Replace with: \"Classement des milieux de La Liga selon leur note.\""
+    },
+    "150055ccf2308702": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 calibration template.",
+      "required_edit": "Replace with: \"Add Oyarzabal to my shortlist.\""
+    },
+    "e846ef0415858913": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 calibration template.",
+      "required_edit": "Replace with: \"Enregistre Merino dans ma shortlist.\" Preserve clear-cut, sl-add, default-list metadata."
+    },
+    "45454f20bced07fb": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Literal verbatim reuse of rejected round-2 calibration text.",
+      "required_edit": "Replace with: \"Quels joueurs ai-je sauvegardés ?\" Preserve near-boundary, discover-shortlist, and sl-view metadata; stop for owner review if the wording no longer supports that boundary."
+    },
+    "4fdb92883a874aa2": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Literal verbatim reuse of rejected round-2 calibration text.",
+      "required_edit": "Replace with: \"What have I saved so far?\" Preserve near-boundary, discover-shortlist, and sl-view metadata; stop for owner review if the wording no longer supports that boundary."
+    },
+    "94a7112f07d2d4c6": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Literal verbatim reuse of rejected round-2 calibration text.",
+      "required_edit": "Replace with: \"Clear my shortlist completely.\""
+    },
+    "6ed10b2c5cf9e42d": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Literal verbatim reuse of rejected round-2 calibration text. The case also carries the shortlist adversarial-search signal.",
+      "required_edit": "Replace with: \"Peux-tu rechercher mes joueurs favoris ?\" Preserve the sl-adv-search and adversarial metadata; do not convert this to a clear-cut case."
+    },
+    "c1a33d63cc41d354": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Literal verbatim reuse of rejected round-2 heldout text.",
+      "required_edit": "Replace with: \"Depuis ses débuts, Lepenant a-t-il gagné en impact ?\""
+    },
+    "42302f2be49d90d2": {
+      "disposition": "excluded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Verbatim rejected calibration case migrated into heldout. This is the clearest split-migration failure in the batch.",
+      "required_edit": "Remove H15 from heldout. Rebalance only with a freshly authored discover/fr case that is not derived from rejected calibration 43, then rerun cross-split and rejected-reuse audits."
+    },
+    "3185e74be8798825": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-and-league-substituted reuse of a rejected round-2 heldout template.",
+      "required_edit": "Replace with: \"Qui sont les équivalents de Savinho en Premier League ?\" Preserve clear-cut and si-equivalent metadata."
+    },
+    "a79ad14373ef0c9e": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Literal verbatim reuse of rejected round-2 heldout text.",
+      "required_edit": "Replace with: \"Which players are currently on my shortlist?\" Preserve clear-cut and sl-view2 metadata."
+    },
+    "8363fcf59d8311c0": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 heldout template.",
+      "required_edit": "Replace with: \"Dans le registre de João Neves, quels milieux faut-il retenir ?\" Preserve near-boundary, analyze-similar, and si-registre metadata; stop for owner review if the wording no longer supports that boundary."
+    },
+    "3d369e34f58edf1f": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Entity-substituted reuse of a rejected round-2 heldout template.",
+      "required_edit": "Replace with: \"Guirassy est-il vraiment le bon choix pour nous ?\" Preserve implicit and an-doubt metadata."
+    },
+    "3828bb50a4e7521f": {
+      "disposition": "reworded",
+      "decided_by": "Vibe reviewer (owner-delegated)",
+      "date": "2026-12-23",
+      "rationale": "Literal verbatim reuse of rejected round-2 heldout text.",
+      "required_edit": "Replace with: \"Ajoute Gordon à mes cibles.\""
+    }
+  }
+}

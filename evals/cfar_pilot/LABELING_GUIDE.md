@@ -1,7 +1,7 @@
 # Labeling guide (freeze candidate — v1)
 
-Adjudicate every case against the CURRENT router prompt
-(`prompts/router_v0.4.j2`). When this guide is frozen, its hash is
+Adjudicate every case against the CURRENT scorer prompt
+(`prompts/tool_router_v0.2.json`). When this guide is frozen, its hash is
 recorded with the calibration manifest; any change invalidates prior
 results.
 
@@ -29,7 +29,13 @@ calibration is deferred.
    a question ABOUT the named player himself (his level, his fit, his
    verdict) → `analyze`; a question about FINDING OTHER players like him
    → `similar`. "Is X the right profile for us?" → analyze; "find me
-   profiles like X" → similar.
+   profiles like X" → similar. Archetype-seeking phrasing is `similar`
+   even though only one player is named (owner adjudication,
+   2026-12-23): "Un Yamal pour notre équipe, ça existe ?" → similar
+   (Yamal is the profile; the question asks whether ANOTHER player
+   matching it exists); "Yamal est-il le bon profil pour notre
+   équipe ?" → analyze (asks about Yamal himself). Same rule as "Find
+   me the next Bellingham" → similar.
 5. **One named player, anything else** (report, verdict, role fit,
    ceiling, signing advice) → `analyze`.
 6. **No player name + criteria** (position, league, club, age,
@@ -38,8 +44,10 @@ calibration is deferred.
 ## Tracked boundary pairs (each reported separately)
 
 analyze↔trend · analyze↔compare · analyze↔similar · similar↔discover ·
-discover↔shortlist. No single pair's oversampling may hide another —
-per-pair error counts are always reported individually.
+discover↔shortlist · compare↔trend · compare↔shortlist (round-3.1
+additions — H56/H57/H58 carried wrong pair labels). No single pair's
+oversampling may hide another — per-pair error counts are always
+reported individually.
 
 ## expected_args conventions
 

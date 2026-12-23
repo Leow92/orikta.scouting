@@ -41,6 +41,7 @@
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import random
 import re
@@ -179,7 +180,7 @@ def prompt_query_examples() -> set[str]:
     fragments are not followed by a routing arrow at all."""
     out: set[str] = set()
 
-    scorer = json.loads((_PROMPTS / "tool_router_v0.1.json").read_text())
+    scorer = json.loads((_PROMPTS / "tool_router_v0.2.json").read_text())
     for text in [scorer["instructions"]] + list(scorer["criteria"].values()):
         out |= set(re.findall(r"'([^']{8,})'", text))
 
@@ -382,6 +383,72 @@ def run(write_artifact: bool = True,
              "heldout", {"case": cl},
              "template cluster appears in both splits")
 
+    # 8 — candidate pairs (owner-ratified audit rule, round 3.1):
+    #    cross-split slot-normalized seq in [0.55, 0.70) — NON-blocking,
+    #    but every reported pair requires a recorded owner disposition
+    #    before freeze (the reviewer's semantic-sibling veto is dropped;
+    #    this band is the falsifiable replacement)
+    candidate_pairs = []
+    for i, ca in enumerate(cal):
+        for j, cb in enumerate(held):
+            sm, jac = pair_metrics(ca, cb)
+            if 0.55 <= sm < X_SPLIT_SM and jac < X_SPLIT_JAC:
+                candidate_pairs.append({
+                    "pair_id": hashlib.sha256(
+                        (ca["case"] + "||" + cb["case"]).encode()
+                    ).hexdigest()[:16],
+                    "label": f"C{i + 1}xH{j + 1}",
+                    "seq": round(sm, 4), "jac": round(jac, 4),
+                    "calibration_case": ca["case"],
+                    "heldout_case": cb["case"]})
+    candidate_pairs.sort(key=lambda p: (-p["seq"], p["label"]))
+
+    # 9 — reuse vs the REJECTED round-2 datasets (negative-control
+    #    fixture): exact normalized reuses and candidate-band matches
+    #    are REPORTED (non-blocking) for owner disposition; exact
+    #    reuses block freeze without a disposition.  A match against
+    #    the OTHER split's rejected file marks a split migration.
+    rejected_reuse = []
+    _rej_dir = _HERE.parent.parent / "tests" / "fixtures" / \
+        "cfar_rejected_round2"
+    if _rej_dir.exists():
+        rej = {}
+        for rname in ("calibration", "heldout"):
+            rp = _rej_dir / f"{rname}.json"
+            if rp.exists():
+                rej[rname] = json.loads(rp.read_text())
+        for sname, cases in (("calibration", cal), ("heldout", held)):
+            for i, c in enumerate(cases):
+                for rname, rcases in rej.items():
+                    for j, rc in enumerate(rcases):
+                        nc = norm(c["case"], _players_of([c, rc]))
+                        nr = norm(rc["case"], _players_of([c, rc]))
+                        sm = seq_ratio(nc, nr)
+                        exact = nc == nr
+                        if not exact and sm < 0.55:
+                            continue
+                        rejected_label = (f"R-{rname[:4]}{j + 1}")
+                        current_label = (("C" if sname == "calibration"
+                                         else "H") + str(i + 1))
+                        rejected_set = ("calibration"
+                                       if rname == "calibration"
+                                       else "heldout")
+                        rejected_reuse.append({
+                            "reuse_id": hashlib.sha256(
+                                (c["case"] + "||" + rc["case"]).encode()
+                            ).hexdigest()[:16],
+                            "label": f"{current_label}~{rejected_label}",
+                            "current_set": sname,
+                            "current_case": c["case"],
+                            "rejected_set": rejected_set,
+                            "rejected_case": rc["case"],
+                            "exact": exact,
+                            "seq": round(sm, 4),
+                            "migration": sname != rejected_set,
+                        })
+        rejected_reuse.sort(key=lambda r: (not r["exact"],
+                                           -r["seq"], r["label"]))
+
     # documented intentional reuse, recorded never silent
     reuse = []
     if "review_missing_context" in refs and "dev_hard" in refs:
@@ -393,6 +460,8 @@ def run(write_artifact: bool = True,
     report = {
         "findings": findings,
         "intentional_reuse_review_of_devhard": reuse,
+        "candidate_pairs": candidate_pairs,
+        "rejected_reuse": rejected_reuse,
         "note": "review_missing_context intentionally persists the "
                 "dev_hard ambiguous cases as a diagnostic set — not "
                 "independent held-out evidence.",
@@ -422,10 +491,26 @@ def main() -> None:
               f"(null q99 {m['null_tool_q99']})")
     print(f"intentional review↔dev_hard reuse: "
           f"{len(report['intentional_reuse_review_of_devhard'])} (documented)")
+    cand = report.get("candidate_pairs", [])
+    print(f"candidate pairs (seq [0.55, 0.70), NON-blocking, owner "
+          f"disposition required before freeze): {len(cand)}")
+    for p in cand:
+        print(f"  [{p['label']}] seq={p['seq']:.2f} "
+              f"{p['calibration_case']!r} × {p['heldout_case']!r}")
+    rej = report.get("rejected_reuse", [])
+    n_exact = sum(1 for r in rej if r["exact"])
+    print(f"rejected-round-2 reuse: {len(rej)} reported "
+          f"({n_exact} exact — disposition required before freeze)")
+    for r in rej:
+        mig = " MIGRATION" if r["migration"] else ""
+        kind = "EXACT" if r["exact"] else f"seq={r['seq']:.2f}"
+        print(f"  [{r['label']}] {kind}{mig} "
+              f"{r['current_case']!r} ~ {r['rejected_case']!r}")
     if report["findings"]:
         raise SystemExit("\nBLOCKING: resolve every finding (reword, "
                          "exclude, or document) before freezing.")
     print("audit: clean")
+    return report
 
 
 if __name__ == "__main__":

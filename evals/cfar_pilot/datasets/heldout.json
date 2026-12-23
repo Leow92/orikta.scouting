@@ -60,7 +60,7 @@
   },
   {
     "cluster": "an-level",
-    "case": "Does Dybala have the level to start for a Champions League side?",
+    "case": "Is Dybala's level Champions League standard?",
     "expected_tool": "analyze",
     "language": "en",
     "expected_args": {
@@ -118,7 +118,7 @@
   },
   {
     "cluster": "sl-add-named",
-    "case": "Gordon va dans ma liste de cibles",
+    "case": "Mets Gordon dans mes cibles.",
     "expected_tool": "shortlist",
     "language": "fr",
     "expected_args": {
@@ -148,7 +148,7 @@
   },
   {
     "cluster": "tr-career-window",
-    "case": "Lepenant est-il en progression depuis ses débuts ?",
+    "case": "Depuis ses débuts, Lepenant a-t-il gagné en impact ?",
     "expected_tool": "trend",
     "language": "fr",
     "expected_args": {
@@ -210,13 +210,13 @@
   },
   {
     "cluster": "di-dominant",
-    "case": "Quels ailiers dominent la Premier League ?",
+    "case": "Qui sont les ailiers les plus en vue de Serie A ?",
     "expected_tool": "discover",
     "language": "fr",
     "expected_args": {
       "criteria": {
         "position": "winger",
-        "league": "Premier League",
+        "league": "Serie A",
         "club": null,
         "max_age": null,
         "top_n": null,
@@ -225,7 +225,7 @@
     },
     "stratum": "clear-cut",
     "boundary": null,
-    "notes": "dominance framing, unnamed group"
+    "notes": "leaderboard superlative, no player name → discover; replaces the excluded H15 (verbatim rejected-calibration migration); fresh phrasing family and league, not derived from rejected calibration 43"
   },
   {
     "cluster": "an-strengths",
@@ -277,7 +277,7 @@
   },
   {
     "cluster": "si-equivalent",
-    "case": "Savinho a-t-il des équivalents en Premier League ?",
+    "case": "Qui sont les équivalents de Savinho en Premier League ?",
     "expected_tool": "similar",
     "language": "fr",
     "expected_args": {
@@ -292,7 +292,7 @@
   },
   {
     "cluster": "cp-choice",
-    "case": "Vinicius or Estêvão for the left wing — who starts?",
+    "case": "Left wing: Vinicius or Estêvão — who gets the nod?",
     "expected_tool": "compare",
     "language": "en",
     "expected_args": {
@@ -307,7 +307,7 @@
   },
   {
     "cluster": "sl-view2",
-    "case": "What's in my saved list right now?",
+    "case": "Which players are currently on my shortlist?",
     "expected_tool": "shortlist",
     "language": "en",
     "expected_args": {
@@ -383,7 +383,7 @@
   },
   {
     "cluster": "di-list",
-    "case": "Build a list of the best holding midfielders in the Premier League",
+    "case": "Which holding midfielders should I be listing from the Premier League?",
     "expected_tool": "discover",
     "language": "en",
     "expected_args": {
@@ -460,7 +460,7 @@
   },
   {
     "cluster": "si-registre",
-    "case": "João Neves : quels joueurs ont le même registre ?",
+    "case": "Dans le registre de João Neves, quels milieux faut-il retenir ?",
     "expected_tool": "similar",
     "language": "fr",
     "expected_args": {
@@ -508,7 +508,7 @@
   },
   {
     "cluster": "cp-choice",
-    "case": "Martínez or Onana with the ball at their feet — who's braver?",
+    "case": "Emiliano Martínez or Onana with the ball at their feet — who's braver?",
     "expected_tool": "compare",
     "language": "en",
     "expected_args": {
@@ -730,7 +730,7 @@
   },
   {
     "cluster": "an-doubt",
-    "case": "Guirassy, c'est vraiment le profil qu'il nous faut ?",
+    "case": "Guirassy est-il vraiment le bon choix pour nous ?",
     "expected_tool": "analyze",
     "language": "fr",
     "expected_args": {
@@ -850,7 +850,7 @@
       "list_name": "default"
     },
     "stratum": "adversarial",
-    "boundary": "discover-shortlist",
+    "boundary": "compare-shortlist",
     "notes": "ADVERSARIAL: 'compare' word + memory intent → view"
   },
   {
@@ -864,7 +864,7 @@
       ]
     },
     "stratum": "adversarial",
-    "boundary": "analyze-compare",
+    "boundary": "compare-trend",
     "notes": "ADVERSARIAL: 'compare' word, self-over-time → trend"
   },
   {
@@ -879,12 +879,12 @@
       ]
     },
     "stratum": "adversarial",
-    "boundary": "analyze-compare",
+    "boundary": "compare-trend",
     "notes": "ADVERSARIAL: 'progression' (trend word), two players force compare"
   },
   {
-    "cluster": "di-adv-evolution",
-    "case": "Quelle est l'évolution du niveau des milieux de Serie A ?",
+    "cluster": "di-adv-form",
+    "case": "Quels milieux de Serie A sont en pleine progression cette saison ?",
     "expected_tool": "discover",
     "language": "fr",
     "expected_args": {
@@ -899,7 +899,7 @@
     },
     "stratum": "adversarial",
     "boundary": null,
-    "notes": "ADVERSARIAL: 'évolution' (trend word), unnamed group → discover"
+    "notes": "ADVERSARIAL: 'progression' (trend word), unnamed criteria search → discover; replaces the excluded round-3 H59 (group-level evolution was genuinely two-way)"
   },
   {
     "cluster": "an-adv-level",

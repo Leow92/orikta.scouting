@@ -141,7 +141,7 @@
   },
   {
     "cluster": "tr-progress",
-    "case": "Has Olise taken a step forward this season?",
+    "case": "How has Olise's game changed between last season and this one?",
     "expected_tool": "trend",
     "language": "en",
     "expected_args": {
@@ -155,7 +155,7 @@
   },
   {
     "cluster": "tr-progress",
-    "case": "Eze monte-t-il en puissance cette année ?",
+    "case": "Les chiffres d'Eze confirment-ils sa progression sur cette saison ?",
     "expected_tool": "trend",
     "language": "fr",
     "expected_args": {
@@ -239,7 +239,7 @@
   },
   {
     "cluster": "tr-career",
-    "case": "Mac Allister, year one to year three — what's different?",
+    "case": "From Mac Allister's first season to his third, what has changed?",
     "expected_tool": "trend",
     "language": "en",
     "expected_args": {
@@ -267,7 +267,7 @@
   },
   {
     "cluster": "tr-implicit-change",
-    "case": "Wahi, qu'est-ce qui a changé depuis ses débuts ?",
+    "case": "Wahi, qu'est-ce qui a changé depuis sa première saison ?",
     "expected_tool": "trend",
     "language": "fr",
     "expected_args": {
@@ -296,7 +296,7 @@
   },
   {
     "cluster": "cp-h2h",
-    "case": "Valverde ou Zubimendi, qui contrôle mieux le tempo ?",
+    "case": "Valverde contre Zubimendi, qui impose son tempo ?",
     "expected_tool": "compare",
     "language": "fr",
     "expected_args": {
@@ -311,7 +311,7 @@
   },
   {
     "cluster": "cp-h2h",
-    "case": "Isak against Gyökeres — who comes out on top?",
+    "case": "Give me the Isak versus Gyökeres head-to-head.",
     "expected_tool": "compare",
     "language": "en",
     "expected_args": {
@@ -371,7 +371,7 @@
   },
   {
     "cluster": "cp-implicit-contest",
-    "case": "Two names on the whiteboard: Grealish and Mahrez. Pick one.",
+    "case": "We need to settle the Grealish–Mahrez question in the window.",
     "expected_tool": "compare",
     "language": "en",
     "expected_args": {
@@ -431,7 +431,7 @@
   },
   {
     "cluster": "si-style",
-    "case": "De Bruyne — which other midfielders come close to his profile?",
+    "case": "Which midfielders replicate De Bruyne's playing role?",
     "expected_tool": "similar",
     "language": "en",
     "expected_args": {
@@ -461,7 +461,7 @@
   },
   {
     "cluster": "si-style",
-    "case": "Bernardo Silva — are there players in his mold elsewhere?",
+    "case": "Bernardo Silva's technical profile is the template. Who else fits it?",
     "expected_tool": "similar",
     "language": "en",
     "expected_args": {
@@ -491,7 +491,7 @@
   },
   {
     "cluster": "si-replacement",
-    "case": "If Livramento gets injured, who do we even look at?",
+    "case": "Livramento is unavailable. Who should be on our radar?",
     "expected_tool": "similar",
     "language": "en",
     "expected_args": {
@@ -536,7 +536,7 @@
   },
   {
     "cluster": "si-scoped",
-    "case": "Des joueurs dans le style de Gündoğan en Bundesliga",
+    "case": "Dans le style de Gündoğan, quels joueurs de Bundesliga s'en rapprochent ?",
     "expected_tool": "similar",
     "language": "fr",
     "expected_args": {
@@ -600,7 +600,7 @@
   },
   {
     "cluster": "di-leaderboard",
-    "case": "Les milieux les mieux notés de La Liga",
+    "case": "Classement des milieux de La Liga selon leur note.",
     "expected_tool": "discover",
     "language": "fr",
     "expected_args": {
@@ -619,7 +619,7 @@
   },
   {
     "cluster": "di-rank",
-    "case": "Qui délivre le plus de passes décisives en Ligue 1 ?",
+    "case": "Assists en Ligue 1 : qui domine ?",
     "expected_tool": "discover",
     "language": "fr",
     "expected_args": {
@@ -671,8 +671,8 @@
       }
     },
     "stratum": "near-boundary",
-    "boundary": "similar-discover",
-    "notes": "style-of-play phrasing without a name is adjacent to similar"
+    "boundary": null,
+    "notes": "style-of-play phrasing without a name is adjacent to similar; boundary label nulled round-3.1 (disputed label, owner-directed fix)"
   },
   {
     "cluster": "di-batch",
@@ -752,7 +752,7 @@
   },
   {
     "cluster": "di-adv-selection",
-    "case": "Prépare-moi une sélection d'ailiers de la Premier League",
+    "case": "Quels ailiers de Premier League dois-je suivre de près ?",
     "expected_tool": "discover",
     "language": "fr",
     "expected_args": {
@@ -771,7 +771,7 @@
   },
   {
     "cluster": "sl-add",
-    "case": "Save Oyarzabal for later",
+    "case": "Shortlist Oyarzabal for me.",
     "expected_tool": "shortlist",
     "language": "en",
     "expected_args": {
@@ -787,7 +787,7 @@
   },
   {
     "cluster": "sl-add",
-    "case": "Merino, garde-le de côté",
+    "case": "Enregistre Merino dans ma shortlist.",
     "expected_tool": "shortlist",
     "language": "fr",
     "expected_args": {
@@ -817,7 +817,7 @@
   },
   {
     "cluster": "sl-view",
-    "case": "Montre-moi ce qu'on a gardé",
+    "case": "Quels joueurs ai-je sauvegardés ?",
     "expected_tool": "shortlist",
     "language": "fr",
     "expected_args": {
@@ -831,7 +831,7 @@
   },
   {
     "cluster": "sl-view",
-    "case": "Bring up my saved list",
+    "case": "Anything I've saved worth a look right now?",
     "expected_tool": "shortlist",
     "language": "en",
     "expected_args": {
@@ -845,7 +845,7 @@
   },
   {
     "cluster": "sl-clear",
-    "case": "Delete everything on my list",
+    "case": "Wipe everything off my shortlist.",
     "expected_tool": "shortlist",
     "language": "en",
     "expected_args": {
@@ -873,7 +873,7 @@
   },
   {
     "cluster": "sl-implicit-add",
-    "case": "Keep Toney in mind for January",
+    "case": "Don't lose track of Toney before January",
     "expected_tool": "shortlist",
     "language": "en",
     "expected_args": {
@@ -889,7 +889,7 @@
   },
   {
     "cluster": "sl-implicit-add",
-    "case": "Tagliafico, retiens-le pour la réunion",
+    "case": "Tagliafico, à ne pas perdre de vue avant la réunion",
     "expected_tool": "shortlist",
     "language": "fr",
     "expected_args": {
@@ -905,7 +905,7 @@
   },
   {
     "cluster": "sl-adv-search",
-    "case": "Cherche dans mes favoris",
+    "case": "Peux-tu rechercher mes joueurs favoris ?",
     "expected_tool": "shortlist",
     "language": "fr",
     "expected_args": {

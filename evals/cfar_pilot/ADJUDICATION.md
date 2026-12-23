@@ -17,7 +17,7 @@ package.
 
 | # | Finding | Resolution |
 |---|---------|------------|
-| 1 | Splits row-aligned (tool/stratum/language/boundary/intent patterns per row); reference contamination H04/H28/H37; 8 partial player overlaps | Both splits **fully reauthored cluster-first** (§2): 32 cal vs 31 held clusters, IDs disjoint; fresh disjoint player pools (the 32 forbidden reference players extracted and excluded); no row alignment — cal ordered in tool blocks, held sorted by (stratum, case); mirroring permutation check passes (observed 1 tuple match vs null q99 = 5; 9 tool matches vs q99 = 17) |
+| 1 | Splits row-aligned (tool/stratum/language/boundary/intent patterns per row); reference contamination H04/H28/H37; 8 partial player overlaps | Both splits **reauthored cluster-first** (§2): 32 cal vs 31 held clusters, IDs disjoint; fresh disjoint player pools (the 32 forbidden reference players extracted and excluded); no row alignment — cal ordered in tool blocks, held sorted by (stratum, case); mirroring permutation check passes (observed 1 tuple match vs null q99 = 5; 9 tool matches vs q99 = 17). Round-3.1 correction: "fully reauthored from scratch" was overstated — the audit's rejected-reuse report (round 3.1) measures 18 template-exact reuses of rejected round-2 phrasing (8 literal-exact), all requiring recorded owner dispositions before freeze |
 | 2 | Audit: word-boundary normalization corruptions (Rice/price, Son/season, Raya/Rayan), partial player overlap missed, "défenseurs centraux prompt-taught" rationale REJECTED, DATASET_PROTOCOL stale | `audit_datasets.py` **fully rewritten** (§3) with word-boundary slotting, partial-overlap detection, a query-examples-only prompt extractor (translation hints excluded), a mirrored-design permutation null, and cluster checks; DATASET_PROTOCOL.md rewritten to match reality (§6) |
 | 3 | C48 unsupported criterion, H44 attacking midfielder, H52/H54 named lists, top_n default undocumented, shortlist clear missing in held-out, review set needs independent flags + 6 case decisions | All 120 cases reauthored against supported vocabulary; `top_n: null` = router default 5 documented; shortlist ops covered in both splits (cal 4 add/4 view/2 clear, held 3 add/5 view/2 clear); review set re-flagged as independent booleans, 8 missing_context / 1 chained / 4 two_way, all 6 adjudicated case decisions applied (§4) |
 | 4 | Runner: boundary denominators, missing CIs, unverified cache count, unseeded sampling, no comparative statistics, budget language, hash-marker prompts, no validation postconditions | `run_pilot.py` **rewritten** with all 8 fixes (§5) |
@@ -25,8 +25,10 @@ package.
 
 ## 2. Reauthoring design (finding 1)
 
-Both splits were authored from scratch under the cluster-first
-protocol now codified in DATASET_PROTOCOL.md:
+Both splits were authored under the cluster-first protocol now
+codified in DATASET_PROTOCOL.md (round-3.1 correction: not "from
+scratch" — 18 template-exact reuses of rejected round-2 phrasing
+survived into round 3 and are owner-dispositioned before freeze):
 
 1. **Cluster taxonomy designed before any case** — a cluster is a
    (template intent, entity shape) pair. Calibration holds 32 clusters,
@@ -201,3 +203,39 @@ Final counts: **8 missing_context / 1 chained / 4 two_way**.
   rather than hidden; the mirroring null is the arbiter.
 - **"On garde qui, pour finir ?"** — kept as missing_context per the
   accepted round-2 decision.
+
+## 9. Exploration-track owner adjudication (2026-12-23)
+
+- **"Un Yamal pour notre équipe, ça existe ?" (dev_hard) → `similar`
+  — the label stands.** "Un Yamal" uses Yamal as an archetype, and
+  "ça existe ?" asks whether another player matching that profile
+  exists; it is not asking whether Yamal himself fits the team. Rule
+  4; consistent with the existing "Find me the next Bellingham"
+  label. The pass-1 `analyze` prediction remains a model error.
+- The contrast pair was added to the scorer prompt (v0.1 → v0.2) and
+  rule 4 of the labeling guide, because the earlier "one named player
+  = analyze" wording was ambiguous:
+  - "Un Yamal pour notre équipe, ça existe ?" → `similar`
+  - "Yamal est-il le bon profil pour notre équipe ?" → `analyze`
+- The pass-1 offline report was ACCEPTED as the exploratory record
+  (annotations: analyze @ PFA 0.05 is over target — reference PFA
+  0.06 > 0.05; trend's failure class is tail extraction despite
+  separated scores, not constant-H0 saturation). Acceptance does not
+  authorize the original run, validate generalization, or authorize
+  pass 2.
+
+## 10. Round-3.1 iteration-1 amendment (2026-12-23)
+
+The owner amended the round-3.1 scope openly, BEFORE any freeze:
+objective defects (C35 args, 8 high-similarity migrations, all 18
+template-exact reuses, H15 verbatim migration) were fixed or
+excluded; high-risk similarity rows were manually reviewed; a
+sensitivity analysis excluding the 5 affected clusters shows the
+design does not hinge on reuse-affected material; a fresh blind
+strata review was obtained (9/12 disagreements recorded, NOT
+applied — owner ratification pending). Iteration-1 dataset
+polishing is CLOSED; remaining issues are versioned in
+`ITERATION2_BACKLOG.md` v1, and the exploratory iteration-1 report
+with limitations lives at
+`artifacts/round31_iteration1_report.json`. The amendment is
+recorded in DATASET_PROTOCOL.md. Nothing here is freeze-valid.

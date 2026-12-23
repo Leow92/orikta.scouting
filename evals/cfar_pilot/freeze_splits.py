@@ -33,7 +33,8 @@ import re
 from pathlib import Path
 
 import audit_datasets
-from tool_options import JEV_MODEL, TOOLS, prompt_hash
+from tool_options import (ADAPTER_VERSION, JEV_MODEL, TOOLS,
+                          prompt_hash)
 
 _HERE = Path(__file__).parent
 _DATASETS = _HERE / "datasets"
@@ -76,6 +77,52 @@ def _require_owner_approval(adjudication_p: Path) -> dict:
     return approval
 
 
+def _assert_heldout_caches_clean(
+        heldout: list[dict] | None = None,
+        roots: dict[str, Path] | None = None,
+        extra_identities: set | None = None) -> dict:
+    """Round-3.1 backlog item 6: freeze-time cache attestation — no
+    held-out query may have a cache entry in EITHER root (the
+    confirmatory cache/ or the exploration cache_exploration/),
+    under any known (adapter, prompt-sha) identity.  Cache filenames
+    are key hashes, so the check computes each held-out query's key
+    under every recorded identity and looks for the file."""
+    if heldout is None:
+        heldout = json.loads(
+            (_DATASETS / "heldout.json").read_text())
+    identities = {("tool-router-v0.1", "fa85a77704456dee"),
+                  (ADAPTER_VERSION, prompt_hash())}
+    ledger_p = _ARTIFACTS / "exploration" / "ledger.json"
+    if ledger_p.exists():
+        ledger = json.loads(ledger_p.read_text())
+        for p in ledger.get("passes", {}).values():
+            if p.get("prompt_sha"):
+                identities.add((ADAPTER_VERSION, p["prompt_sha"]))
+    identities |= (extra_identities or set())
+    roots = roots or {"cache": _HERE / "cache",
+                      "cache_exploration":
+                          _HERE / "cache_exploration"}
+    found = []
+    for q in {c["case"] for c in heldout}:
+        for adapter, psha in sorted(identities):
+            key = hashlib.sha256(
+                f"{JEV_MODEL}|{adapter}|{psha}|{q}".encode()
+            ).hexdigest()
+            for root_name, root in roots.items():
+                if (root / f"{key}.json").exists():
+                    found.append({"root": root_name, "query": q,
+                                  "prompt_sha": psha})
+    if found:
+        raise SystemExit(
+            f"freeze refused: {len(found)} held-out query cache "
+            "entr(ies) found — held-out must never have been scored "
+            "in either root")
+    return {"checked_roots": sorted(roots),
+            "identities_checked": len(identities),
+            "heldout_queries": len(heldout),
+            "heldout_entries_found": 0}
+
+
 def build_manifest() -> dict:
     """The freeze manifest run_pilot._verify_freeze() checks.  Split
     from main() so tests can prove the two agree without freezing."""
@@ -99,6 +146,10 @@ def build_manifest() -> dict:
         "adjudication_sha256": _sha(adjudication_p)[:16],
         "calibration_sha256": _sha(cal_p)[:16],
         "heldout_sha256": _sha(held_p)[:16],
+        "review_set_sha256": _sha(
+            _DATASETS / "review_missing_context.json")[:16],
+        "audit_code_sha256": _sha(_HERE / "audit_datasets.py")[:16],
+        "runner_code_sha256": _sha(_HERE / "run_pilot.py")[:16],
         "target_pfa": {t: 0.05 for t in TOOLS},
         "assignments": {
             "calibration": [
@@ -125,10 +176,41 @@ def main() -> None:
     # ---- blocking check: the dataset audit ---------------------------- #
     # Prints the full report and raises SystemExit on any unresolved
     # finding; writes artifacts/audit_datasets.json either way.
-    audit_datasets.main()
+    # Returns the report so the disposition gate below can reuse it.
+    report = audit_datasets.main()
+
+    # ---- owner dispositions (owner-ratified audit rule, round 3.1) --- #
+    # Every reported candidate pair (cross-split seq in [0.55, 0.70))
+    # and every EXACT rejected-round-2 reuse requires a recorded owner
+    # disposition in artifacts/candidate_dispositions.json before the
+    # freeze can be written.  Near reuses are reported for review but
+    # do not block.
+    disp_p = _ARTIFACTS / "candidate_dispositions.json"
+    if not disp_p.exists():
+        raise SystemExit(
+            "no candidate dispositions — the owner must record a "
+            "disposition for every reported candidate pair and exact "
+            "rejected-round-2 reuse in "
+            "artifacts/candidate_dispositions.json "
+            "({pair_id/reuse_id: {disposition, decided_by, date}})")
+    disp = json.loads(disp_p.read_text()).get("dispositions", {})
+    need = {p["pair_id"]: p["label"]
+            for p in report.get("candidate_pairs", [])}
+    need.update({r["reuse_id"]: r["label"]
+                 for r in report.get("rejected_reuse", [])
+                 if r["exact"]})
+    missing = [lbl for pid, lbl in need.items() if pid not in disp]
+    if missing:
+        raise SystemExit(
+            f"{len(missing)} reported pair(s) lack owner dispositions "
+            f"({', '.join(sorted(missing)[:5])}"
+            f"{'…' if len(missing) > 5 else ''}) — record them in "
+            "artifacts/candidate_dispositions.json before freezing")
 
     # ---- freeze manifest ---------------------------------------------- #
     manifest = build_manifest()
+    # ---- freeze-time cache attestation (round-3.1 backlog item 6) --- #
+    manifest["cache_attestation"] = _assert_heldout_caches_clean()
     manifest["owner_approval_sha256"] = _sha(
         _ARTIFACTS / "owner_approval.json")[:16]
     manifest["owner_approved_by"] = approval["approved_by"]

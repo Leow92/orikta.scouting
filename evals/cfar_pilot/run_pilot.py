@@ -52,7 +52,8 @@ from scipy.stats import binom as _binom
 
 from jev_client import (_cache_path, make_route_scorer, score_queries,
                         usage)
-from tool_options import (TOOLS, canonical_prompt_content, prompt_hash)
+from tool_options import (ADAPTER_VERSION, TOOLS, canonical_prompt_content,
+                          prompt_hash)
 
 _HERE = Path(__file__).parent
 _DATASETS = _HERE / "datasets"
@@ -67,10 +68,14 @@ SEED = 20241222          # same seed family as the audit's null model
 
 BOUNDARY_PAIRS = [("analyze", "trend"), ("analyze", "compare"),
                   ("analyze", "similar"), ("similar", "discover"),
-                  ("discover", "shortlist")]
+                  ("discover", "shortlist"),
+                  # round-3.1: real confusions of H56/H57/H58 were
+                  # labeled with the wrong tracked pair — track them
+                  # instead of hiding real boundary structure
+                  ("compare", "trend"), ("compare", "shortlist")]
 
 SCORER_IDENTITY = {t: {"scorer": "jev", "model": "jev-1.16.0",
-                       "adapter": "tool-router-v0.1"}
+                       "adapter": ADAPTER_VERSION}
                    for t in TOOLS}
 
 
@@ -95,6 +100,12 @@ def _verify_freeze() -> dict:
         "dataset_protocol_sha256": _HERE / "DATASET_PROTOCOL.md",
         "analysis_plan_sha256": _HERE / "ANALYSIS_PLAN.md",
         "adjudication_sha256": _HERE / "ADJUDICATION.md",
+        # round-3.1 backlog item 6: the review set and the audit +
+        # runner CODE are frozen too — a post-freeze edit to any of
+        # them invalidates the manifest
+        "review_set_sha256": _DATASETS / "review_missing_context.json",
+        "audit_code_sha256": _HERE / "audit_datasets.py",
+        "runner_code_sha256": _HERE / "run_pilot.py",
         "owner_approval_sha256": _ARTIFACTS / "owner_approval.json",
     }
     for key, path in checks.items():
@@ -171,6 +182,35 @@ def _holm(pvals: list[float]) -> list[float]:
         running = max(running, (m - rank) * pvals[i])
         adj[i] = min(1.0, running)
     return adj
+
+
+def _paired_cluster_bootstrap(clusters: list[str],
+                              outcomes_a: list[bool],
+                              outcomes_b: list[bool],
+                              n_boot: int = 2000,
+                              seed: int = SEED) -> dict:
+    """Cluster bootstrap of the PAIRED accuracy difference between
+    two arms (round-3.1 backlog item 5: paired effect sizes with
+    CIs).  Clusters are resampled once per replicate and BOTH arms
+    are evaluated inside the same resample, preserving the pairing;
+    the CI is the percentile interval of the differences."""
+    by_cluster: dict[str, tuple[list[bool], list[bool]]] = {}
+    for cl, a, b in zip(clusters, outcomes_a, outcomes_b):
+        by_cluster.setdefault(cl, ([], []))
+        by_cluster[cl][0].append(bool(a))
+        by_cluster[cl][1].append(bool(b))
+    names = sorted(by_cluster)
+    rng = random.Random(seed)
+    diffs: list[float] = []
+    for _ in range(n_boot):
+        picked = [rng.choice(names) for _ in names]
+        va = [ok for cl in picked for ok in by_cluster[cl][0]]
+        vb = [ok for cl in picked for ok in by_cluster[cl][1]]
+        diffs.append(sum(va) / len(va) - sum(vb) / len(vb))
+    diffs.sort()
+    lo = diffs[int(0.025 * len(diffs))]
+    hi = diffs[min(len(diffs) - 1, int(0.975 * len(diffs)))]
+    return {"n_clusters": len(names), "ci95": [lo, hi]}
 
 
 def _cluster_bootstrap(clusters: list[str], outcomes: list[bool],
@@ -275,8 +315,12 @@ def _arm_metrics(name: str, expected: list[str], preds: list[str],
                       if not abstain[i] and preds[i] == t)
         jlo, jhi = (_clopper_pearson(joint_k, len(own))
                     if own else (0.0, 1.0))
+        cov_lo, cov_hi = (_clopper_pearson(len(acc), len(own))
+                          if own else (0.0, 1.0))
         per_tool[t] = {
             "coverage": len(acc) / len(own) if own else None,
+            # round-3.1: per-tool coverage CI (owner backlog item 5)
+            "coverage_ci95": [cov_lo, cov_hi],
             "correctness": k / len(acc) if acc else None,
             "k": k, "n_accepted": len(acc), "n_own": len(own),
             "ci95": [lo, hi],
@@ -385,7 +429,7 @@ def main() -> None:
         scorer_identity=SCORER_IDENTITY,
     )
     manifest = evidence.manifest
-    thresholds = {t: manifest.thresholds[t] for t in TOOLS}
+    thresholds = {t: manifest.routes[t].threshold for t in TOOLS}
     print("thresholds:", {t: round(v, 4) for t, v in thresholds.items()})
 
     # scorer identity fully verified — strict, every route
@@ -478,9 +522,18 @@ def main() -> None:
     for n1, n2 in itertools.combinations(arm_order, 2):
         b = sum(1 for x, y in zip(flags[n1], flags[n2]) if x and not y)
         c = sum(1 for x, y in zip(flags[n1], flags[n2]) if not x and y)
+        # round-3.1: paired effect size (accuracy risk difference)
+        # with a cluster-bootstrap CI — same resample carries both
+        # arms, preserving the pairing
+        rd = (sum(flags[n1]) - sum(flags[n2])) / len(expected)
+        boot = _paired_cluster_bootstrap(clusters, flags[n1],
+                                         flags[n2])
         comparisons.append({"comparison": f"{n1} vs {n2}",
                             "discordant_1_only": b,
                             "discordant_2_only": c,
+                            "discordant_total": b + c,
+                            "risk_difference": rd,
+                            "risk_difference_ci95": boot["ci95"],
                             "p_mcnemar_exact": _mcnemar_exact(b, c)})
     for cmp, p in zip(comparisons,
                       _holm([c["p_mcnemar_exact"] for c in comparisons])):

@@ -142,10 +142,21 @@ Secondary endpoints:
   cache-accounting mismatch; any confident context failure
   (winner ≥ 0.90) by the cfar arm on a missing_context or chained
   review case.
-- **Tranche-2 (540 + 540):** only on the adjudicator's explicit
-  approval of the tranche-1 report. Tranche-2 datasets must pass the
-  same audit + freeze protocol; calibration may be refreshed on the
-  larger calibration set, but the held-out tranche-2 set is authored
+- **Tranche-2 (540 + 540) — pre-registered sizing rule (round 3.1):**
+  only on the adjudicator's explicit approval of the tranche-1
+  report. If tranche 2 remains balanced, 540 cases per split
+  provides 90 H1 and 450 H0 cases per route. The H0 count is the
+  binding constraint: with n=50 H0, even zero observed false
+  activations gives a Clopper-Pearson 95% upper bound of 5.82% —
+  a 0.05 target is NOT certifiable on tranche-1 calibration
+  regardless of estimator (minimum certifying n at zero exceedances:
+  59); at n=450 the zero-exceedance bound is 0.67% and up to 14
+  exceedances still certify 0.05. Sizing therefore uses the
+  CLUSTER-AWARE conservative interval width (the widest observed
+  across passes, with effective n = cluster count), never the
+  best-looking pass. Tranche-2 datasets must pass the same audit +
+  freeze protocol; calibration may be refreshed on the larger
+  calibration set, but the held-out tranche-2 set is authored
   fresh and frozen before any scoring.
 - **Interpretation guardrails:** coverage/precision trade-offs are
   reported jointly — an arm is never summarized by one number;
