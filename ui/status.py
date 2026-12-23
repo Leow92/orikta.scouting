@@ -44,7 +44,7 @@ def thinking_line(entries: list[LogEntry]) -> str:
             return "✍️ **Narrative** — writing the scouting report…"
         if "[router] Orchestrator turn" in m:
             return "**Orchestrator** — planning…"
-        if "[router] finish=true" in m or "[router] Final answer assembled" in m:
+        if "[router] final_answer — sources" in m:
             return "**Orchestrator** — assembling the answer…"
         if "Searching API-football" in m:
             return "**Data** — fetching player data…"

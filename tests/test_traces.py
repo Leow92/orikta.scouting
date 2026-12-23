@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 from utils.traces import Trace, traces_dir
-from tests.test_router import _analyze_turn, _turn, _route
+from tests.test_router import _analyze_turn, _turn, _route, _fa
 
 
 @pytest.fixture(autouse=True)
@@ -80,7 +80,8 @@ class TestRouterTraces:
 
     def test_single_tool_query_produces_full_trace(self):
         with patch("agents.router.analyze_player", return_value="REPORT"):
-            _route("Analyze Bellingham", [_analyze_turn("Bellingham")])
+            _route("Analyze Bellingham",
+                   [_analyze_turn("Bellingham"), _fa(["s1"])])
 
         files = self._trace_files()
         assert len(files) == 1
@@ -91,23 +92,24 @@ class TestRouterTraces:
         assert "turn" in kinds
         assert "tool_call" in kinds
         assert kinds[-1] == "trace_end"
-        assert events[-1]["exit"] == "finish_true"
+        assert events[-1]["exit"] == "final_answer"
 
     def test_turn_event_captures_decision_and_latency(self):
         with patch("agents.router.analyze_player", return_value="REPORT"):
-            _route("Analyze Bellingham", [_analyze_turn("Bellingham")])
+            _route("Analyze Bellingham",
+                   [_analyze_turn("Bellingham"), _fa(["s1"])])
 
         events = _read_trace(self._trace_files()[-1])
         turn = next(e for e in events if e["event"] == "turn")
         assert turn["n"] == 1
         assert turn["action"] == "analyze"
         assert turn["args"] == {"players": ["Bellingham"]}
-        assert turn["finish"] is True
         assert turn["latency_ms"] >= 0
 
     def test_tool_call_event_captures_latency_and_health(self):
         with patch("agents.router.analyze_player", return_value="REPORT"):
-            _route("Analyze Bellingham", [_analyze_turn("Bellingham")])
+            _route("Analyze Bellingham",
+                   [_analyze_turn("Bellingham"), _fa(["s1"])])
 
         events = _read_trace(self._trace_files()[-1])
         call = next(e for e in events if e["event"] == "tool_call")
@@ -118,7 +120,8 @@ class TestRouterTraces:
 
     def test_failed_tool_call_marked_not_ok(self):
         with patch("agents.router.analyze_player", return_value="⚠️ Tool failed"):
-            _route("Analyze Bellingham", [_analyze_turn("Bellingham")])
+            _route("Analyze Bellingham",
+                   [_analyze_turn("Bellingham"), _fa(["s1"])])
 
         events = _read_trace(self._trace_files()[-1])
         call = next(e for e in events if e["event"] == "tool_call")
@@ -126,9 +129,9 @@ class TestRouterTraces:
 
     def test_guard_rejection_traced(self):
         turns = [
-            _analyze_turn("Bellingham", finish=False),
-            _turn("compare", {"players": ["Bellingham", "Ghost"]}, finish=True),
-            _turn("final", message="Done."),
+            _analyze_turn("Bellingham"),
+            _turn("compare", {"players": ["Bellingham", "Ghost"]}),
+            _fa(["s1"]),
         ]
         with patch("agents.router.analyze_player", return_value="REPORT"), \
              patch("agents.router.compare_players", return_value="DUEL"):
@@ -144,15 +147,17 @@ class TestRouterTraces:
         events = _read_trace(self._trace_files()[-1])
         assert events[-1]["exit"] == "blocked"
 
-    def test_conversational_final_traced(self):
-        _route("Hello there", [_turn("final", message="Hi!")])
+    def test_conversational_final_answer_traced(self):
+        _route("Hello there", [_fa([])])
         events = _read_trace(self._trace_files()[-1])
-        assert events[-1]["exit"] == "final"
+        assert events[-1]["exit"] == "final_answer"
         assert events[-1]["outputs"] == 0
+        assert events[-1]["source_ids"] == []
 
     def test_trace_failure_never_breaks_query(self):
         """Even if writing traces explodes, the user still gets an answer."""
         with patch("agents.router.analyze_player", return_value="REPORT"), \
              patch("utils.traces.traces_dir", side_effect=RuntimeError("boom")):
-            response, _ = _route("Analyze Bellingham", [_analyze_turn("Bellingham")])
+            response, _ = _route("Analyze Bellingham",
+                                 [_analyze_turn("Bellingham"), _fa(["s1"])])
         assert response == "REPORT"

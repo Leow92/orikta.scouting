@@ -157,10 +157,26 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
         if actual != exp_lang:
             failures.append(f"language: expected {exp_lang}, got {actual}")
 
-    # 3. visible outputs (finish/final semantics)
-    for marker_action in expect.get("visible", []):
-        if MARKERS[marker_action] not in response:
-            failures.append(f"output of {marker_action} missing from final answer")
+    # 3. visible outputs — final_answer selection semantics: the expected
+    #    markers must be present IN ORDER, and no other marker may leak
+    #    into the deliverable (an unselected output staying visible is a
+    #    protocol violation, not a style issue)
+    exp_visible = expect.get("visible")
+    if exp_visible is not None:
+        found = sorted(
+            (response.find(m), a) for a, m in MARKERS.items() if m in response
+        )
+        actual_order = [a for _, a in found]
+        missing = [a for a in exp_visible if MARKERS[a] not in response]
+        unexpected = [a for a in actual_order if a not in exp_visible]
+        if missing:
+            failures.append(f"output missing from final answer: {missing}")
+        if unexpected:
+            failures.append(f"unexpected outputs in final answer: {unexpected}")
+        if not missing and not unexpected and actual_order != exp_visible:
+            failures.append(
+                f"visible outputs out of order: expected {exp_visible}, "
+                f"got {actual_order}")
 
     # 4. no tool calls for guardrail cases
     if expect.get("no_tools") and calls:
