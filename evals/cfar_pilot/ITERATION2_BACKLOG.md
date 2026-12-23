@@ -39,7 +39,11 @@ marked [FREEZE-GATE].
    (Clopper-Pearson); paired effect sizes with CIs on the McNemar
    arm comparisons.
 6. **Freeze manifest**: hash `review_missing_context.json` +
-   `audit_datasets.py` + `run_pilot.py` into the manifest;
+   `audit_datasets.py` + `run_pilot.py` + `agents/router.py` +
+   `prompts/router_v0.4.j2` into the manifest (the production
+   router + orchestrator prompt are pinned because the
+   final_answer refactor changed the terminal contract — a freeze
+   must attest the router behavior it was validated against);
    freeze-time cache attestation — no held-out query may have a
    cache entry in EITHER root (`cache/` or `cache_exploration/`).
 7. **Marginal metadata** (informational): H11's "gagné en impact"
