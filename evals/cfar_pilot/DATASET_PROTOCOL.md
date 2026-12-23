@@ -1,8 +1,8 @@
 # Dataset protocol (frozen before tranche-1 authoring)
 
-Governs the construction of the 600+600 calibration/held-out datasets.
-Nothing in here may change after adjudication without invalidating the
-freeze.
+Governs the construction of the calibration/held-out datasets
+(tranche 1 = 60+60; tranches 2+ = 540+540 each). Nothing in here may
+change after adjudication without invalidating the freeze.
 
 ## Claim language (binding)
 
@@ -14,92 +14,190 @@ freeze.
   the six-tool one-vs-rest calibration; no general router validation is
   claimed.
 
-## Sampling strata (per tool, per split)
+## Cluster-first authoring (round-2 blocker 1 — binding)
 
-| Stratum | Share | Definition |
+The rejected fc39a3c4 datasets were row-aligned: calibration row i and
+held-out row i tended to share tool, stratum, language, boundary, and
+intent, so any per-row memorization pattern could pass per-pair checks.
+Authoring is now **cluster-first**, in this order:
+
+1. **Design the cluster taxonomy per tool BEFORE authoring any case.**
+   A cluster is a (template intent, entity shape) pair — e.g.
+   `cp-h2h` = head-to-head "who is better between two named players".
+2. **Assign every cluster to exactly one split.** Cluster IDs are
+   disjoint across calibration and held-out (audit-enforced:
+   `cluster-overlap`). Sibling clusters — same underlying intent in
+   both splits — must differ in phrasing family AND entity pool
+   (e.g. cal `cp-h2h`, French "qui est le meilleur" verdicts, vs held
+   `cp-choice`, English "which of the two should we pick" decisions).
+3. **Assign entity pools per split BEFORE authoring.** No player name
+   may appear in both splits in any role; no player may repeat a
+   dev/dev_hard/reference player within the same tool (audit-enforced:
+   `same-player-intent`, `ref-player-overlap` — partial overlaps
+   count).
+4. **Only then author cases into the assigned clusters.** A case may
+   not migrate splits or clusters after authoring.
+5. **No row alignment.** Calibration is ordered in tool blocks;
+   held-out is sorted by (stratum, case text). The audit's mirroring
+   check (2000 seeded permutations of held-out rows; flag if observed
+   (tool, stratum, language, boundary) or tool-only matches exceed the
+   null q99) blocks any aligned design.
+
+## Sampling strata (split-level, not per-tool)
+
+| Stratum | Split share | Definition |
 |---|---|---|
-| clear-cut | 40% | routing signal words present, unambiguous |
-| near-boundary | 30% | phrasing adjacent to another tracked pair |
-| implicit intent | 20% | correct tool recoverable only from intent |
-| adversarial | 10% | signal words of the WRONG tool present |
+| clear-cut | 24 (40%) | routing signal words present, unambiguous |
+| near-boundary | 18 (30%) | phrasing adjacent to another tracked pair |
+| implicit | 12 (20%) | correct tool recoverable only from intent |
+| adversarial | 6 (10%) | signal words of the WRONG tool present |
 
-- Language: 50% EN / 50% FR per tool per split (adjustable only before
-  the freeze).
-- Boundary pairs (each reported separately): analyze↔trend (deliberately
-  retained at elevated share — the known weak boundary), analyze↔compare,
-  analyze↔similar, similar↔discover, discover↔shortlist. Every pair
-  receives cases in every tranche; per-pair counts are reported so no
-  pair's oversampling can hide another's errors.
-- Tranche 1 = 60+60 (10 per tool per split) with the strata scaled
-  proportionally; tranches 2–6 add 540+540 only after tranche-1 checks
-  pass.
+Strata are balanced at the SPLIT level. Per-tool stratum distributions
+are required to DIFFER between the splits (anti-mirroring); the
+tranche-1 distributions are:
 
-## Prompt-example overlap audit (pre-freeze, blocking)
+| tool | cal (cc/nb/imp/adv) | held (cc/nb/imp/adv) |
+|---|---|---|
+| analyze | 4/3/2/1 | 4/3/2/1 |
+| compare | 4/3/2/1 | 4/3/2/1 |
+| discover | 4/2/2/2 | 4/3/2/1 |
+| similar | 4/4/1/1 | 4/4/2/0 |
+| shortlist | 3/3/3/1 | 5/2/2/1 |
+| trend | 5/3/2/0 | 3/3/2/2 |
 
-No calibration or held-out case may instantiate an example quoted in the
-canonical scorer prompt (`prompts/tool_router_v0.1.json`) or the
-production router prompt (`prompts/router_v0.4.j2`).
+- Language: 30 EN / 30 FR per split, 5 EN + 5 FR per tool per split.
+- Boundary pairs (each reported separately, denominators from case
+  `boundary` metadata): analyze↔trend, analyze↔compare,
+  analyze↔similar, similar↔discover, discover↔shortlist. Tranche-1
+  tagged counts — cal 5/5/2/5/6, held 6/5/2/3/6. Adversarial
+  borrowings differ across splits (cal analyze borrows compare
+  vocabulary, held analyze borrows trend phrasing; cal trend carries
+  zero adversarial cases, held two; cal sl borrows `cherche`, held sl
+  borrows `compare`).
+- Tranche 1 = 60+60 (10 per tool per split). Tranches 2+ add 540+540
+  only after tranche-1 checks pass and the owner approves.
 
-Procedure (`audit_overlap.py`, run before freeze):
-1. Extract every quoted example string from both prompt files.
-2. Normalize: lowercase, strip punctuation/accents, replace known
-   player names with the placeholder `X`.
-3. Normalize each dataset case the same way.
-4. Flag any case whose normalized form matches a prompt example
-   (exact or containment).
-5. Flagged cases are reworded or excluded — the freeze refuses to run
-   with flags present.
+## Cluster taxonomy (tranche 1)
 
-## Exact / near-duplicate split procedure (pre-freeze, blocking)
+Calibration — 32 clusters, tool-block order:
 
-- **Exact duplicates**: case-insensitive, accent-folded,
-  whitespace-normalized string equality. No duplicate within a split;
-  none across splits.
-- **Near-duplicates**: two cases sharing the key
-  `(sorted player names, expected_tool, intent class, token signature)`
-  where intent class ∈ {clear-cut, near-boundary, implicit, adversarial}
-  and the token signature is the first 4 significant words of the
-  normalized case (stopwords removed). The signature separates
-  nameless cases — shortlist views and discover searches carry no
-  player names, so their phrasing must differentiate them.
-  Near-duplicates are permitted WITHIN a split (legitimate strata
-  variation) but NEVER across calibration and held-out.
-- `freeze_splits.py` computes both checks across
-  calibration/heldout/dev/dev_hard/review sets and refuses to freeze on
-  any cross-split violation.
+| tool | clusters |
+|---|---|
+| analyze | an-report×2, an-sign×2, an-ceiling×2, an-rolefit, an-board×2, an-adv-compare |
+| compare | cp-h2h×3, cp-fit×3, cp-implicit-contest×3, cp-adv-analyze |
+| discover | di-leaderboard×2, di-rank, di-young-tracking, di-sentinel, di-batch, di-need×2, di-adv-analyze, di-adv-selection |
+| similar | si-style×3, si-replacement×3, si-scoped×2, si-offers, si-adv-discover |
+| shortlist | sl-add×2, sl-view×3, sl-clear×2, sl-implicit-add×2, sl-adv-search |
+| trend | tr-progress×3, tr-decline×4, tr-implicit-change×2, tr-career |
 
-## Freeze protocol (after adjudication, before ANY scoring)
+Held-out — 31 clusters, sorted by (stratum, case):
 
-1. Adjudicator (project owner) reviews and approves the labeled cases;
-   disagreements are resolved or the case is dropped.
-2. `freeze_splits.py` runs the overlap audit and duplicate checks,
-   then writes `artifacts/freeze_manifest.json`:
-   - sha256 of calibration and held-out dataset files
-   - per-case split assignment and case hash
-   - scorer prompt hash, labeling-guide hash, JEV model, budgets
-3. `run_pilot.py` refuses to score unless the freeze manifest exists
-   and every hash matches the files on disk.
-4. Any post-freeze edit (dataset, prompt, guide, budget) invalidates
-   the manifest — scoring stops.
+| tool | clusters |
+|---|---|
+| analyze | an-level×3, an-doubt×2, an-strengths×2, an-profile-fit×2, an-adv-level |
+| compare | cp-choice×3, cp-metric×3, cp-verdict×3, cp-adv-trend |
+| discover | di-list×3, di-search×2, di-young-u21×2, di-dominant, di-grade, di-adv-evolution |
+| similar | si-equivalent×3, si-proche×2, si-registre×3, si-scoped-proche×2 |
+| shortlist | sl-view2×3, sl-clear2×2, sl-add-named, sl-add2, sl-implicit-add2, sl-view-named, sl-adv-compare2 |
+| trend | tr-season-change×3, tr-career-window×3, tr-prime×2, tr-adv-self, tr-adv-analyse-fr |
+
+Cluster IDs are disjoint across splits (audit-enforced). Sibling
+clusters deliberately differ in phrasing family and language mix.
+
+## expected_args conventions
+
+- `analyze`/`trend`: `{"players": [full name as typed]}`.
+- `compare`: `{"players": [name A, name B]}` — order as written.
+- `similar`: `{"players": [name], "league": scope or null}` —
+  replacement queries scoped to the named competition; transfer-market
+  phrasing → `"Big 5"`.
+- `discover`: `{"criteria": {position (ENGLISH, normalized), league,
+  club, max_age, top_n, rank_by}}` — nulls explicit. **`top_n: null`
+  means the router default (5, `router_v0.4.j2`)** — a count is
+  recorded only when the query states one.
+- `shortlist`: `{"operation": "add"|"view"|"clear", "players": […],
+  "list_name": …}` — `list_name` always present; named lists must be
+  supported vocabulary. Both splits cover all three operations with
+  different distributions (cal 4 add / 4 view / 2 clear; held 3 add /
+  5 view / 2 clear).
 
 ## Review / missing-context set (separate, persistent)
 
-`datasets/review_missing_context.json` — missing-context queries
-("Is he improving?") and genuinely two-way requests. Evaluated by all
-three arms (existing router, Jev argmax, Jev+cfar) with NO accuracy
-judgment; the report surfaces confident missing-context failures
-(Jev winner ≥ 0.90 on a case flagged missing-context) explicitly.
-These cases never enter the six-tool calibration.
+`datasets/review_missing_context.json` — missing-context, chained,
+and two-way queries. **Flags are independent booleans**
+(`missing_context`, `chained`, `two_way`), NOT a mutually exclusive
+`kind`: a case can be missing-context AND two-way at once. Chained
+cases record `first_tool` (the first tool of the planned chain).
+Tranche-1 counts: 8 missing_context / 1 chained / 4 two_way. Evaluated
+by all three arms with NO accuracy judgment; the report surfaces
+confident context failures (winner ≥ 0.90 on a missing-context or
+chained flag) explicitly. These cases never enter the six-tool
+calibration.
+
+## Blocking audit (pre-freeze: `audit_datasets.py`)
+
+`audit_datasets.py` is the single blocking audit (the deleted
+`audit_overlap.py` is superseded). It must return 0 findings before
+freeze. Checks:
+
+- **Slot normalization with word boundaries** — player/league/slot
+  names are replaced behind `(?<!\w)…(?!\w)` guards so real vocabulary
+  is never corrupted (Rice/price, Son/season, Raya/Rayan).
+- **Exact templates** — slot-normalized equality across splits.
+- **Near-duplicates** — cross-split: seq ≥ 0.70 OR jac ≥ 0.55; vs
+  dev/dev_hard/review references: seq ≥ 0.78 OR jac ≥ 0.65 (applied
+  per metric); within-split near-dups also flagged.
+- **Same-player overlaps** — same player + same tool across splits
+  (`same-player-intent`, partial roster overlaps count) and vs
+  references (`ref-player-overlap`).
+- **Prompt-template variants** — cases instantiating a query example
+  quoted in the scorer prompt or the production router prompt.
+  Extractor is query-examples-only: quoted strings followed by a
+  non-quote (router `"…" →` mappings); translation hints (e.g.
+  `"défenseurs centraux" → "center back"`) are NOT query examples.
+- **Mirrored design** — permutation null on row alignment (see
+  cluster-first rule 5).
+- **Cluster checks** — every case carries a cluster ID
+  (`cluster-missing`); no cluster appears in both splits
+  (`cluster-overlap`).
+- Intentional review↔dev_hard reuse is recorded as a documented
+  exemption, not a finding.
+
+## Freeze protocol (after adjudication, before ANY scoring)
+
+1. The owner adjudicates this package and flips the ADJUDICATION.md
+   status line away from `resubmission`.
+2. The owner creates `artifacts/owner_approval.json` —
+   `{"approved_by": …, "adjudication_sha256": <sha256[:16] of the
+   FINAL ADJUDICATION.md>, …}`. The pilot cannot freeze itself; an
+   approval referencing a different adjudication document is stale and
+   refused.
+3. `freeze_splits.py` refuses on resubmission status, refuses without
+   a matching owner approval, runs the blocking audit, then writes
+   `artifacts/freeze_manifest.json`: sha256[:16] of calibration,
+   held-out, labeling guide, dataset protocol, ANALYSIS_PLAN.md,
+   ADJUDICATION.md, and the owner-approval artifact; per-case split
+   assignments and case hashes; scorer prompt hash; JEV model;
+   budgets.
+4. `run_pilot.py` refuses to score unless the freeze manifest exists
+   and every hash matches the files on disk.
+5. Any post-freeze edit (dataset, prompt, guide, protocol, plan,
+   adjudication, approval artifact, budget) invalidates the manifest —
+   scoring stops.
 
 ## Tranche-1 exit criteria (all must pass before 540+540)
 
 1. Label agreement: adjudicator-approved labels recorded; disagreement
    rate reported.
 2. Shared cache: all six route scorers read the same cached
-   distributions (verified by call count = unique query count).
+   distributions — live calls are predicted from a start-of-run cache
+   snapshot and any mismatch hard-stops the pilot.
 3. Text-level cfar validation: `calibrate_from_texts` +
    `validate_from_texts` run end-to-end on tranche-1 without errors;
-   thresholds and validation summary produced (exploratory at this size).
-4. Reporting pipeline: the full pilot report (arms, per-pair confusion,
-   FA rates with exact CIs, coverage, review-set behavior) generates
+   thresholds and validation summary produced (exploratory at this
+   size). Validation must positively verify non-contamination, scorer
+   identity, and every route — anything else stops the pilot.
+4. Reporting pipeline: the full pilot report (arms with exact CIs and
+   cluster bootstrap, per-pair boundary confusion, FA rates with exact
+   CIs, coverage, pairwise McNemar+Holm, review-set behavior) generates
    from tranche-1 data.

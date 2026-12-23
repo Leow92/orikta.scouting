@@ -49,7 +49,9 @@ per-pair error counts are always reported individually.
   replacement queries scoped to the named competition; transfer-market
   phrasing → `"Big 5"`.
 - `discover`: `{"criteria": {position (ENGLISH, normalized), league,
-  club, max_age, top_n, rank_by}}` — nulls explicit.
+  club, max_age, top_n, rank_by}}` — nulls explicit; `top_n: null`
+  means the router default (5) — record a count only when the query
+  states one.
 - `shortlist`: `{"operation": "add"|"view"|"clear", "players": […],
   "list_name": …}`.
 
@@ -61,12 +63,21 @@ split. Tool labels are language-independent.
 
 ## Splits
 
+- Authoring is **cluster-first** (see DATASET_PROTOCOL.md): design the
+  cluster taxonomy, assign clusters and player pools to splits, then
+  author. Cluster IDs are disjoint across splits; no player name may
+  appear in both splits in any role.
 - calibration / held-out must be disjoint for exact AND near-duplicate
-  cases (same player + same intent, reworded → near-duplicate).
+  cases (same player + same intent, reworded → near-duplicate —
+  partial roster overlaps count).
 - dev.json cases are never reused in either split.
-- Balance: equal per-tool counts per split; boundary pairs
-  (analyze/trend, analyze/compare, similar/discover, discover/shortlist)
-  deliberately over-represented relative to production traffic.
+- Balance: equal per-tool counts per split (5 EN + 5 FR per tool);
+  split-level strata 24/18/12/6 with per-tool distributions that
+  differ across splits; boundary pairs deliberately over-represented
+  relative to production traffic.
+- Review/missing-context cases carry independent boolean flags
+  (`missing_context`, `chained`, `two_way`) — not a mutually exclusive
+  kind; chained cases record `first_tool`.
 
 ## Disagreements
 

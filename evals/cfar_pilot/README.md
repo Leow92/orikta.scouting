@@ -4,17 +4,20 @@ Measures whether Orikta calls the right tool, and whether cfar improves
 reliability through calibrated acceptance or abstention. **Offline only —
 no production routing changes, no guardrail claims.**
 
-**Status: tranche-1 resubmission.** The first tranche-1 attempt was
-REJECTED in adjudication (commit `3c01ea5`); datasets were reauthored,
-the audit rewritten, and the package re-submitted. Nothing is frozen,
-calibrated, or scored until the resubmission is approved.
+**Status: tranche-1 resubmission (round 3).** Two tranche-1 attempts
+were REJECTED in adjudication (commits `3c01ea5`, then `fc39a3c4`).
+Round 3: both splits fully reauthored cluster-first, the audit
+rewritten with a negative control on the rejected datasets, the
+runner rewritten (all 8 code blockers), freeze governance made
+owner-gated. Nothing is frozen, calibrated, or scored until the
+resubmission is approved.
 
 ## Frozen decisions
 
 | Decision | Value |
 |---|---|
 | Jev model | `jev-1.16.0` (pinned; response model mismatch = hard error) |
-| FA budget | 0.05 per tool — **exploratory pilot only**, not a standard budget, no system-wide guarantee |
+| FA budget | 0.05 per tool — **PROPOSED exploratory budget, pending owner approval** — not an approved budget, not a standard budget, no system-wide guarantee |
 | cfar arm policy | zero/multiple triggers → abstain; never fall back to argmax or the router |
 | Claim scope | conditional single-tool routing; classification-only (no argument-generation claims) |
 | Scoring | one Choice question `tool`, 6 options; full distribution preserved |
@@ -27,13 +30,19 @@ calibrated, or scored until the resubmission is approved.
 gates (passed)   run_dev.py        → 60/60 engineering gate
                 run_hard_gate.py  → 96.2% hard-case gate (errors abstainable)
 tranche-1        audit_datasets.py → BLOCKING dataset audit (0 findings)
-(resubmitted)    ADJUDICATION.md   → changed-case log, this resubmission
+(resubmitted)    ADJUDICATION.md   → round-3 resubmission log
                 ANALYSIS_PLAN.md  → pre-registered plan
-                ── user re-adjudication of the resubmission ──
-only after       freeze_splits.py  → manifest (incl. adjudication hash)
-approval         run_pilot.py      → thresholds, 3 arms, FA rates,
-                                   exact CIs, review diagnostics
-tranche-2        author 540+600 fresh → same audit + freeze protocol
+                ── owner re-adjudication of the resubmission ──
+owner            1. flip ADJUDICATION.md status away from "resubmission"
+approval         2. create artifacts/owner_approval.json referencing
+                   the final ADJUDICATION.md hash
+only after       freeze_splits.py  → refuses on resubmission status or
+approval           missing/stale owner approval; manifest (incl.
+                   analysis-plan, adjudication, owner-approval hashes)
+                run_pilot.py      → thresholds, 3 arms, FA rates,
+                                   exact CIs + cluster bootstrap,
+                                   McNemar+Holm, review diagnostics
+tranche-2        author 540+540 fresh → same audit + freeze protocol
                  → only on explicit approval of the tranche-1 report
 ```
 
@@ -57,7 +66,7 @@ TYPESAFE_API_KEY=… ../../.venv/bin/python -m run_pilot      # after freeze
 
 | File | Role |
 |---|---|
-| `ADJUDICATION.md` | Changed-case log for this resubmission (freeze-hashed) |
+| `ADJUDICATION.md` | Round-3 resubmission log (freeze-hashed; owner approval references its hash) |
 | `ANALYSIS_PLAN.md` | Pre-registered arms, metrics, STOP conditions, tranche gates |
 | `DATASET_PROTOCOL.md` | Authoring rules: strata, balance, boundary taxonomy |
 | `LABELING_GUIDE.md` | Labeling rules per tool and boundary pair |
@@ -71,9 +80,9 @@ are gitignored.
 
 ## Honest-reporting rules
 
-- The 0.05 budget is exploratory: `over_budget` is reported per tool
-  with exact CIs — it is a flag for the adjudicator, not a self-applied
-  pass/fail.
+- The 0.05 budget is a PROPOSAL pending owner approval: `over_budget`
+  is reported per tool with exact CIs — it is a flag for the
+  adjudicator, not a self-applied pass/fail.
 - An arm is never summarized by one number: coverage, accepted
   precision, and per-tool results are reported jointly.
 - `inconclusive` is not a pass. Wide intervals are reported as they are.

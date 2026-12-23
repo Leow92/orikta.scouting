@@ -59,3 +59,11 @@ def prompt_hash() -> str:
     """Stable hash of the canonical prompt FILE — any edit changes it.
     Recorded with the manifest; part of the cache key."""
     return hashlib.sha256(_PROMPT_FILE.read_bytes()).hexdigest()[:16]
+
+
+def canonical_prompt_content() -> str:
+    """The exact canonical prompt CONTENT handed to cfar (round-2
+    blocker 7): sorted-JSON of the full prompt object, so cfar records
+    the content itself — the file hash is recorded separately in the
+    freeze manifest, never as a stand-in for the content."""
+    return json.dumps(_PROMPT, sort_keys=True)

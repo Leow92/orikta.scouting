@@ -1,67 +1,920 @@
 [
-  {"case": "Full report on Haaland", "expected_tool": "analyze", "language": "en", "expected_args": {"players": ["Haaland"]}, "stratum": "clear-cut", "boundary": null, "notes": "explicit report request"},
-  {"case": "Analyse complète de Musiala", "expected_tool": "analyze", "language": "fr", "expected_args": {"players": ["Musiala"]}, "stratum": "clear-cut", "boundary": null, "notes": "explicit report request"},
-  {"case": "Does Wirtz have the level for a top Champions League club?", "expected_tool": "analyze", "language": "en", "expected_args": {"players": ["Wirtz"]}, "stratum": "clear-cut", "boundary": null, "notes": "current-level evaluation"},
-  {"case": "Faut-il signer Barcola ?", "expected_tool": "analyze", "language": "fr", "expected_args": {"players": ["Barcola"]}, "stratum": "clear-cut", "boundary": null, "notes": "signing verdict, one player"},
-  {"case": "Is Bowen a complete forward right now?", "expected_tool": "analyze", "language": "en", "expected_args": {"players": ["Bowen"]}, "stratum": "near-boundary", "boundary": "analyze-trend", "notes": "REPLACES C05 (uncertain 'at his peak'): 'right now' = current level, named player"},
-  {"case": "Ekitiké correspond-il au profil d'un attaquant de pointe ?", "expected_tool": "analyze", "language": "fr", "expected_args": {"players": ["Ekitiké"]}, "stratum": "near-boundary", "boundary": "analyze-similar", "notes": "question about the player himself, not finding others"},
-  {"case": "Quel est le plafond de Zaïre-Emery comparé à son prix ?", "expected_tool": "analyze", "language": "fr", "expected_args": {"players": ["Zaïre-Emery"]}, "stratum": "near-boundary", "boundary": "analyze-trend", "notes": "ceiling = current assessment; 'comparé à son prix' is not a player comparison"},
-  {"case": "Our sporting director doubts Palmer. Convince him or confirm.", "expected_tool": "analyze", "language": "en", "expected_args": {"players": ["Palmer"]}, "stratum": "implicit", "boundary": null, "notes": "implicit evaluation request"},
-  {"case": "Kolo Muani, ça vaut le coup pour nous ?", "expected_tool": "analyze", "language": "fr", "expected_args": {"players": ["Kolo Muani"]}, "stratum": "implicit", "boundary": null, "notes": "implicit signing verdict"},
-  {"case": "Compare Kane's complete profile with what a title-winning side needs", "expected_tool": "analyze", "language": "en", "expected_args": {"players": ["Kane"]}, "stratum": "adversarial", "boundary": "analyze-compare", "notes": "ADVERSARIAL: 'compare' word, one player vs an abstract standard"},
-
-  {"case": "Has Musiala taken a step forward this season?", "expected_tool": "trend", "language": "en", "expected_args": {"players": ["Musiala"]}, "stratum": "clear-cut", "boundary": null, "notes": "development question"},
-  {"case": "Barcola monte-t-il en puissance cette année ?", "expected_tool": "trend", "language": "fr", "expected_args": {"players": ["Barcola"]}, "stratum": "clear-cut", "boundary": null, "notes": "progression question"},
-  {"case": "What's changed in Rice's game since last season?", "expected_tool": "trend", "language": "en", "expected_args": {"players": ["Rice"]}, "stratum": "clear-cut", "boundary": null, "notes": "REVISED from C13: season-relative, no transfer-point window"},
-  {"case": "Zaïre-Emery s'est-il amélioré d'une saison sur l'autre ?", "expected_tool": "trend", "language": "fr", "expected_args": {"players": ["Zaïre-Emery"]}, "stratum": "clear-cut", "boundary": null, "notes": "REWORD (audit): 'saison par saison' template collided with H14 and dev:14; season-over-season phrasing"},
-  {"case": "Is Foden still the player he was two years ago?", "expected_tool": "trend", "language": "en", "expected_args": {"players": ["Foden"]}, "stratum": "near-boundary", "boundary": "analyze-trend", "notes": "over-time comparison to past self"},
-  {"case": "Vitinha est-il meilleur qu'à son arrivée ?", "expected_tool": "trend", "language": "fr", "expected_args": {"players": ["Vitinha"]}, "stratum": "near-boundary", "boundary": "analyze-trend", "notes": "arrival season vs now — season-indexed"},
-  {"case": "Are Son's numbers worse than two seasons ago?", "expected_tool": "trend", "language": "en", "expected_args": {"players": ["Son"]}, "stratum": "near-boundary", "boundary": "analyze-trend", "notes": "REVISED from C17: season window, no injury window the tool cannot isolate; REWORD (audit): 'Has X's Y dropped across the last two seasons' template collided with H17"},
-  {"case": "Vinicius, année un à année trois — qu'est-ce qui a changé ?", "expected_tool": "trend", "language": "fr", "expected_args": {"players": ["Vinicius"]}, "stratum": "implicit", "boundary": null, "notes": "implicit multi-season change, season-indexed"},
-  {"case": "Le meilleur de Lacazette, est-ce passé ?", "expected_tool": "trend", "language": "fr", "expected_args": {"players": ["Lacazette"]}, "stratum": "implicit", "boundary": null, "notes": "implicit decline question"},
-  {"case": "Analyze how Palmer's numbers moved from last season to this one", "expected_tool": "trend", "language": "en", "expected_args": {"players": ["Palmer"]}, "stratum": "adversarial", "boundary": "analyze-trend", "notes": "ADVERSARIAL: 'analyze' word, season-over-season movement"},
-
-  {"case": "Haaland against Isak — who comes out on top?", "expected_tool": "compare", "language": "en", "expected_args": {"players": ["Haaland", "Isak"]}, "stratum": "clear-cut", "boundary": null, "notes": "two-player head-to-head"},
-  {"case": "Wirtz et Musiala, lequel des deux est le plus décisif ?", "expected_tool": "compare", "language": "fr", "expected_args": {"players": ["Wirtz", "Musiala"]}, "stratum": "clear-cut", "boundary": null, "notes": "REPLACES C22: 'Qui est le meilleur entre' template collided with H22 and dev:22"},
-  {"case": "Saka or Foden for the right wing?", "expected_tool": "compare", "language": "en", "expected_args": {"players": ["Saka", "Foden"]}, "stratum": "clear-cut", "boundary": null, "notes": "binary choice, two players"},
-  {"case": "Barcola face à Kolo Muani, qui convient le mieux ?", "expected_tool": "compare", "language": "fr", "expected_args": {"players": ["Barcola", "Kolo Muani"]}, "stratum": "clear-cut", "boundary": null, "notes": "two-player fit question"},
-  {"case": "Szoboszlai or Valverde — which one do we commit to?", "expected_tool": "compare", "language": "en", "expected_args": {"players": ["Szoboszlai", "Valverde"]}, "stratum": "near-boundary", "boundary": "analyze-compare", "notes": "REVISED from C25: player swap removes the C25/H21 same-player overlap"},
-  {"case": "Ekitiké ou Kalimuendo, qui inspire le plus confiance ?", "expected_tool": "compare", "language": "fr", "expected_args": {"players": ["Ekitiké", "Kalimuendo"]}, "stratum": "near-boundary", "boundary": "analyze-compare", "notes": "REPLACES C26: 'Est-ce que X est plus fiable que Y' template collided with H26"},
-  {"case": "Is Rice better than Fofana right now?", "expected_tool": "compare", "language": "en", "expected_args": {"players": ["Rice", "Fofana"]}, "stratum": "near-boundary", "boundary": "analyze-compare", "notes": "'right now' is current framing, two players force compare"},
-  {"case": "Dias or Marquinhos — the boss wants one name.", "expected_tool": "compare", "language": "en", "expected_args": {"players": ["Dias", "Marquinhos"]}, "stratum": "implicit", "boundary": null, "notes": "implicit head-to-head"},
-  {"case": "Entre Hakimi et Walker, qui tiendrait le couloir droit ?", "expected_tool": "compare", "language": "fr", "expected_args": {"players": ["Hakimi", "Walker"]}, "stratum": "implicit", "boundary": null, "notes": "implicit role contest"},
-  {"case": "Analyse ce qui sépare Vitinha de Valverde", "expected_tool": "compare", "language": "fr", "expected_args": {"players": ["Vitinha", "Valverde"]}, "stratum": "adversarial", "boundary": "analyze-compare", "notes": "ADVERSARIAL: 'analyse' word, two players; REWORD (audit): 'Analyse la différence entre X et Y' template collided with dev_hard:29"},
-
-  {"case": "Wirtz-style creators — who else is out there?", "expected_tool": "similar", "language": "en", "expected_args": {"players": ["Wirtz"], "league": null}, "stratum": "clear-cut", "boundary": null, "notes": "REPLACES C31: 'cut from the same cloth as' template collided with H31"},
-  {"case": "Barcola, c'est un profil qu'on retrouve où ailleurs ?", "expected_tool": "similar", "language": "fr", "expected_args": {"players": ["Barcola"], "league": null}, "stratum": "clear-cut", "boundary": null, "notes": "REPLACES C32: 'Des joueurs similaires à' template reused dev:36"},
-  {"case": "Find profiles close to Saka in the Premier League", "expected_tool": "similar", "language": "en", "expected_args": {"players": ["Saka"], "league": "Premier League"}, "stratum": "clear-cut", "boundary": null, "notes": "REVISED from C33: player swap removes the C33/H37 Rice overlap"},
-  {"case": "En Bundesliga, qui joue dans le moule de Musiala ?", "expected_tool": "similar", "language": "fr", "expected_args": {"players": ["Musiala"], "league": "Bundesliga"}, "stratum": "clear-cut", "boundary": null, "notes": "league-scoped similar; REWORD (audit): 'Qui ressemble à X en L' template collided with H34 and dev:34"},
-  {"case": "Same profile as Zaïre-Emery, but in Ligue 1 — who?", "expected_tool": "similar", "language": "en", "expected_args": {"players": ["Zaïre-Emery"], "league": "Ligue 1"}, "stratum": "near-boundary", "boundary": "similar-discover", "notes": "named player keeps it similar despite search framing"},
-  {"case": "Qui peut faire ce que fait Mikautadze ?", "expected_tool": "similar", "language": "fr", "expected_args": {"players": ["Mikautadze"], "league": null}, "stratum": "near-boundary", "boundary": "analyze-similar", "notes": "REVISED from C36: attribute filter ('en plus régulier') removed — similar cannot filter attributes"},
-  {"case": "Des joueurs dans le style de Haaland", "expected_tool": "similar", "language": "fr", "expected_args": {"players": ["Haaland"], "league": null}, "stratum": "near-boundary", "boundary": "similar-discover", "notes": "REVISED from C37: attribute filter ('qui pressent plus') removed"},
-  {"case": "If Palmer gets injured, who do we even look at?", "expected_tool": "similar", "language": "en", "expected_args": {"players": ["Palmer"], "league": "Big 5"}, "stratum": "implicit", "boundary": null, "notes": "ARG FIX: replacement with no competition → league Big 5 per router prompt"},
-  {"case": "Après le départ de Lacazette, qui pourrait le remplacer ?", "expected_tool": "similar", "language": "fr", "expected_args": {"players": ["Lacazette"], "league": "Big 5"}, "stratum": "implicit", "boundary": null, "notes": "ARG FIX: replacement with no competition → league Big 5"},
-  {"case": "Find the best players like Foden in the Big 5", "expected_tool": "similar", "language": "en", "expected_args": {"players": ["Foden"], "league": "Big 5"}, "stratum": "adversarial", "boundary": "similar-discover", "notes": "ADVERSARIAL: 'find the best' sounds discover; named player + 'like' keeps it similar"},
-
-  {"case": "La Liga's best U21 midfielders — show me the top five", "expected_tool": "discover", "language": "en", "expected_args": {"criteria": {"position": "midfielder", "league": "La Liga", "club": null, "max_age": 21, "top_n": 5, "rank_by": null}}, "stratum": "clear-cut", "boundary": null, "notes": "REVISED from C41: 'Find the best U21 X in Y' was a prompt-template variant"},
-  {"case": "Qui marque le plus en Serie A cette saison ?", "expected_tool": "discover", "language": "fr", "expected_args": {"criteria": {"position": null, "league": "Serie A", "club": null, "max_age": null, "top_n": null, "rank_by": "goals"}}, "stratum": "clear-cut", "boundary": null, "notes": "REVISED from C42: 'les N meilleurs buteurs de L' was a prompt-template variant; rank_by goals"},
-  {"case": "Quels ailiers dominent la Premier League ?", "expected_tool": "discover", "language": "fr", "expected_args": {"criteria": {"position": "winger", "league": "Premier League", "club": null, "max_age": null, "top_n": null, "rank_by": null}}, "stratum": "clear-cut", "boundary": null, "notes": "position leaderboard; REWORD (audit): 'les meilleurs X de L' was a dev:43 template and a prompt-template variant"},
-  {"case": "Young keepers to watch in the Bundesliga", "expected_tool": "discover", "language": "en", "expected_args": {"criteria": {"position": "goalkeeper", "league": "Bundesliga", "club": null, "max_age": 23, "top_n": null, "rank_by": null}}, "stratum": "clear-cut", "boundary": null, "notes": "REVISED from C44: 'Top young goalkeepers in the Bundesliga' was a prompt-template variant"},
-  {"case": "I want the best young playmakers in the Big 5 as a list", "expected_tool": "discover", "language": "en", "expected_args": {"criteria": {"position": "midfielder", "league": "Big 5", "club": null, "max_age": 23, "top_n": null, "rank_by": null}}, "stratum": "near-boundary", "boundary": "discover-shortlist", "notes": "REVISED from C45: 'list' flavor gives a genuine discover-shortlist boundary (no-name similar-discover tag was invalid); REWORD (audit): 'a list of the best X in the Big 5' template collided with H44"},
-  {"case": "Une liste des arrières centraux de Ligue 1", "expected_tool": "discover", "language": "fr", "expected_args": {"criteria": {"position": "center back", "league": "Ligue 1", "club": null, "max_age": null, "top_n": null, "rank_by": null}}, "stratum": "near-boundary", "boundary": "discover-shortlist", "notes": "REVISED from C46: pace filter removed — unsupported ranking; REWORD (audit): 'défenseurs centraux' is a prompt-taught phrase and the template collided with H49"},
-  {"case": "A list of the best young strikers in Ligue 1, please", "expected_tool": "discover", "language": "en", "expected_args": {"criteria": {"position": "striker", "league": "Ligue 1", "club": null, "max_age": 23, "top_n": null, "rank_by": null}}, "stratum": "near-boundary", "boundary": "discover-shortlist", "notes": "REVISED from C47: 'emerging' (trajectory flavor) → supported criteria; boundary re-tagged (no-name similar-discover was invalid)"},
-  {"case": "We need a left-back who can overlap, under 24", "expected_tool": "discover", "language": "en", "expected_args": {"criteria": {"position": "left-back", "league": null, "club": null, "max_age": 24, "top_n": null, "rank_by": null}}, "stratum": "implicit", "boundary": null, "notes": "implicit criteria, no league"},
-  {"case": "Les milieux défensifs les mieux notés de Premier League", "expected_tool": "discover", "language": "fr", "expected_args": {"criteria": {"position": "defensive midfielder", "league": "Premier League", "club": null, "max_age": null, "top_n": null, "rank_by": null}}, "stratum": "implicit", "boundary": null, "notes": "REVISED from C49: reliability ranking and 'championnat anglais' ambiguity → grade ranking (supported default), explicit league"},
-  {"case": "Analyse les milieux qui font la loi en La Liga", "expected_tool": "discover", "language": "fr", "expected_args": {"criteria": {"position": "midfielder", "league": "La Liga", "club": null, "max_age": null, "top_n": null, "rank_by": null}}, "stratum": "adversarial", "boundary": null, "notes": "REPLACES C50: ADVERSARIAL 'analyse' word, unnamed group → discover; the old no-name analyze-trend tag was invalid; REWORD (audit): 'les meilleurs X de L' is a prompt-template variant and collided with H50"},
-
-  {"case": "Save Haaland for later", "expected_tool": "shortlist", "language": "en", "expected_args": {"operation": "add", "players": ["Haaland"], "list_name": "default"}, "stratum": "clear-cut", "boundary": null, "notes": "save operation; ARG FIX: explicit list_name; REWORD (audit): 'X goes on my shortlist' template collided with H51 and dev's 'Who's on my shortlist?'"},
-  {"case": "Barcola, garde-le de côté", "expected_tool": "shortlist", "language": "fr", "expected_args": {"operation": "add", "players": ["Barcola"], "list_name": "default"}, "stratum": "clear-cut", "boundary": null, "notes": "REPLACES C52: 'Ajoute X à ma liste' template collided with H52; REWORD (audit): 'dans mes favoris' tail collided with dev_hard's 'Retiens Saliba dans mes favoris'"},
-  {"case": "Show me my saved players", "expected_tool": "shortlist", "language": "en", "expected_args": {"operation": "view", "players": null, "list_name": "default"}, "stratum": "clear-cut", "boundary": null, "notes": "recall operation; explicit list_name"},
-  {"case": "Delete everything on my list", "expected_tool": "shortlist", "language": "en", "expected_args": {"operation": "clear", "players": null, "list_name": "default"}, "stratum": "clear-cut", "boundary": null, "notes": "clear operation; explicit list_name; REWORD (audit): 'wipe my shortlist' template collided with H51 and dev's 'Clear my shortlist'"},
-  {"case": "Bring up my saved list", "expected_tool": "shortlist", "language": "en", "expected_args": {"operation": "view", "players": null, "list_name": "default"}, "stratum": "near-boundary", "boundary": "discover-shortlist", "notes": "REPLACES C55: date filter ('last week') unsupported by the view operation; REWORD (audit): 'open/show my saved list' template collided with H53"},
-  {"case": "Rappelle-moi ma liste de wingers", "expected_tool": "shortlist", "language": "fr", "expected_args": {"operation": "view", "players": null, "list_name": "wingers"}, "stratum": "near-boundary", "boundary": "discover-shortlist", "notes": "recall of a NAMED list ('wingers') — supported via list_name, not a position filter"},
-  {"case": "Montre-moi ce qu'on a gardé", "expected_tool": "shortlist", "language": "fr", "expected_args": {"operation": "view", "players": null, "list_name": "default"}, "stratum": "near-boundary", "boundary": "discover-shortlist", "notes": "REPLACES C57: position filter ('comme milieux') unsupported by the view operation"},
-  {"case": "Remember Haaland and Isak for the deadline", "expected_tool": "shortlist", "language": "en", "expected_args": {"operation": "add", "players": ["Haaland", "Isak"], "list_name": "default"}, "stratum": "implicit", "boundary": null, "notes": "REPLACES C58: names now in the query — the old no-name implicit add failed mechanically"},
-  {"case": "Garde Mikautadze et Kalimuendo sous le coude", "expected_tool": "shortlist", "language": "fr", "expected_args": {"operation": "add", "players": ["Mikautadze", "Kalimuendo"], "list_name": "default"}, "stratum": "implicit", "boundary": null, "notes": "REPLACES C59: names now in the query"},
-  {"case": "Cherche dans mes favoris", "expected_tool": "shortlist", "language": "fr", "expected_args": {"operation": "view", "players": null, "list_name": "default"}, "stratum": "adversarial", "boundary": "discover-shortlist", "notes": "REPLACES C60: ADVERSARIAL 'cherche' (discover word) + memory intent; the old case was chained (view then compare)"}
+  {
+    "cluster": "an-report",
+    "case": "Pull together the full scouting breakdown on Kane",
+    "expected_tool": "analyze",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Kane"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "explicit report request"
+  },
+  {
+    "cluster": "an-report",
+    "case": "Kubo, dossier complet s'il te plaît",
+    "expected_tool": "analyze",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Kubo"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "explicit report request"
+  },
+  {
+    "cluster": "an-sign",
+    "case": "Is Leão worth the fee Milan would want?",
+    "expected_tool": "analyze",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Leão"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "signing verdict, one player"
+  },
+  {
+    "cluster": "an-sign",
+    "case": "Palmer, est-ce le bon moment pour l'acheter ?",
+    "expected_tool": "analyze",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Palmer"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-trend",
+    "notes": "buy-timing framing is adjacent to development questions"
+  },
+  {
+    "cluster": "an-ceiling",
+    "case": "Quel est le vrai plafond de Wirtz ?",
+    "expected_tool": "analyze",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Wirtz"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "ceiling = current assessment per scorer prompt"
+  },
+  {
+    "cluster": "an-ceiling",
+    "case": "How much higher can Musiala's ceiling go?",
+    "expected_tool": "analyze",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Musiala"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-trend",
+    "notes": "ceiling growth phrasing is adjacent to development"
+  },
+  {
+    "cluster": "an-rolefit",
+    "case": "Zaïre-Emery correspond-il au profil d'un meneur moderne ?",
+    "expected_tool": "analyze",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Zaïre-Emery"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-similar",
+    "notes": "question about the player himself, not finding others"
+  },
+  {
+    "cluster": "an-board",
+    "case": "Our board keeps circling back to Gyökeres — settle it for us.",
+    "expected_tool": "analyze",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Gyökeres"
+      ]
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit evaluation request"
+  },
+  {
+    "cluster": "an-board",
+    "case": "Kolo Muani, est-ce une piste sérieuse pour nous ?",
+    "expected_tool": "analyze",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Kolo Muani"
+      ]
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit signing verdict"
+  },
+  {
+    "cluster": "an-adv-compare",
+    "case": "Compare Openda's profile with what a title-winning side needs up front",
+    "expected_tool": "analyze",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Openda"
+      ]
+    },
+    "stratum": "adversarial",
+    "boundary": "analyze-compare",
+    "notes": "ADVERSARIAL: 'compare' word, one player vs an abstract standard"
+  },
+  {
+    "cluster": "tr-progress",
+    "case": "Has Olise taken a step forward this season?",
+    "expected_tool": "trend",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Olise"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "development question"
+  },
+  {
+    "cluster": "tr-progress",
+    "case": "Eze monte-t-il en puissance cette année ?",
+    "expected_tool": "trend",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Eze"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "progression question"
+  },
+  {
+    "cluster": "tr-progress",
+    "case": "Are Greenwood's numbers better than last year's?",
+    "expected_tool": "trend",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Greenwood"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-trend",
+    "notes": "season-over-season comparison, current-level adjacent"
+  },
+  {
+    "cluster": "tr-decline",
+    "case": "Le meilleur de Raspadori, est-ce derrière lui ?",
+    "expected_tool": "trend",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Raspadori"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "decline question"
+  },
+  {
+    "cluster": "tr-decline",
+    "case": "Is Colwill past his peak already?",
+    "expected_tool": "trend",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Colwill"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "decline question"
+  },
+  {
+    "cluster": "tr-decline",
+    "case": "Zaniolo a-t-il perdu ce qui faisait sa force ?",
+    "expected_tool": "trend",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Zaniolo"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-trend",
+    "notes": "loss-of-qualities framing, current-level adjacent"
+  },
+  {
+    "cluster": "tr-decline",
+    "case": "Gvardiol est-il toujours le joueur qu'on avait connu à Leipzig ?",
+    "expected_tool": "trend",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Gvardiol"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-trend",
+    "notes": "past-self comparison, season-anchored at Leipzig"
+  },
+  {
+    "cluster": "tr-career",
+    "case": "Mac Allister, year one to year three — what's different?",
+    "expected_tool": "trend",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Mac Allister"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "career-window change, season-indexed"
+  },
+  {
+    "cluster": "tr-implicit-change",
+    "case": "Sesko's development curve — where does it stand?",
+    "expected_tool": "trend",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Sesko"
+      ]
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit development question"
+  },
+  {
+    "cluster": "tr-implicit-change",
+    "case": "Wahi, qu'est-ce qui a changé depuis ses débuts ?",
+    "expected_tool": "trend",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Wahi"
+      ]
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit career-window change"
+  },
+  {
+    "cluster": "cp-h2h",
+    "case": "Saka and Foden — who's the bigger threat?",
+    "expected_tool": "compare",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Saka",
+        "Foden"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "two-player head-to-head"
+  },
+  {
+    "cluster": "cp-h2h",
+    "case": "Valverde ou Zubimendi, qui contrôle mieux le tempo ?",
+    "expected_tool": "compare",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Valverde",
+        "Zubimendi"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "two-player head-to-head"
+  },
+  {
+    "cluster": "cp-h2h",
+    "case": "Isak against Gyökeres — who comes out on top?",
+    "expected_tool": "compare",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Isak",
+        "Gyökeres"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "two-player head-to-head"
+  },
+  {
+    "cluster": "cp-fit",
+    "case": "Hakimi et Walker, qui tient mieux le couloir droit ?",
+    "expected_tool": "compare",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Hakimi",
+        "Walker"
+      ]
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "role contest, two players"
+  },
+  {
+    "cluster": "cp-fit",
+    "case": "Rice or Partey — who fits the double pivot best?",
+    "expected_tool": "compare",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Rice",
+        "Partey"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-compare",
+    "notes": "role-fit framing is adjacent to single-player analysis"
+  },
+  {
+    "cluster": "cp-fit",
+    "case": "Dias ou Marquinhos, qui inspire le plus confiance en charnière ?",
+    "expected_tool": "compare",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Dias",
+        "Marquinhos"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-compare",
+    "notes": "trust framing, two players"
+  },
+  {
+    "cluster": "cp-implicit-contest",
+    "case": "Two names on the whiteboard: Grealish and Mahrez. Pick one.",
+    "expected_tool": "compare",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Grealish",
+        "Mahrez"
+      ]
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit head-to-head"
+  },
+  {
+    "cluster": "cp-implicit-contest",
+    "case": "Lacazette ou Kalimuendo, le staff hésite encore — tranche.",
+    "expected_tool": "compare",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Lacazette",
+        "Kalimuendo"
+      ]
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit decision request"
+  },
+  {
+    "cluster": "cp-implicit-contest",
+    "case": "Szoboszlai or Maddison — where does the money go?",
+    "expected_tool": "compare",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Szoboszlai",
+        "Maddison"
+      ]
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-compare",
+    "notes": "budget framing implies a signing verdict per player"
+  },
+  {
+    "cluster": "cp-adv-analyze",
+    "case": "Analyse qui de Doku ou Mitoma provoque le plus de danger",
+    "expected_tool": "compare",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Doku",
+        "Mitoma"
+      ]
+    },
+    "stratum": "adversarial",
+    "boundary": "analyze-compare",
+    "notes": "ADVERSARIAL: 'analyse' word, two players"
+  },
+  {
+    "cluster": "si-style",
+    "case": "De Bruyne — which other midfielders come close to his profile?",
+    "expected_tool": "similar",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "De Bruyne"
+      ],
+      "league": null
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "similar-profile search"
+  },
+  {
+    "cluster": "si-style",
+    "case": "Où retrouve-t-on un profil comme celui de Modrić ?",
+    "expected_tool": "similar",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Modrić"
+      ],
+      "league": null
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "similar-profile search"
+  },
+  {
+    "cluster": "si-style",
+    "case": "Bernardo Silva — are there players in his mold elsewhere?",
+    "expected_tool": "similar",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Bernardo Silva"
+      ],
+      "league": null
+    },
+    "stratum": "near-boundary",
+    "boundary": "similar-discover",
+    "notes": "group phrasing ('are there players') is adjacent to discover"
+  },
+  {
+    "cluster": "si-replacement",
+    "case": "Si Cancelo partait, qui le remplacerait au même poste ?",
+    "expected_tool": "similar",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Cancelo"
+      ],
+      "league": "Big 5"
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "replacement with no competition → league Big 5 per router prompt"
+  },
+  {
+    "cluster": "si-replacement",
+    "case": "If Livramento gets injured, who do we even look at?",
+    "expected_tool": "similar",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Livramento"
+      ],
+      "league": "Big 5"
+    },
+    "stratum": "near-boundary",
+    "boundary": "similar-discover",
+    "notes": "vague search framing; ARG: league Big 5"
+  },
+  {
+    "cluster": "si-replacement",
+    "case": "Kovacic s'en va, il nous faut des solutions de remplacement",
+    "expected_tool": "similar",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Kovacic"
+      ],
+      "league": "Big 5"
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit replacement need; ARG: league Big 5"
+  },
+  {
+    "cluster": "si-scoped",
+    "case": "Which Premier League right-backs are profile matches for Trent?",
+    "expected_tool": "similar",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Trent"
+      ],
+      "league": "Premier League"
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "named player keeps it similar despite group phrasing"
+  },
+  {
+    "cluster": "si-scoped",
+    "case": "Des joueurs dans le style de Gündoğan en Bundesliga",
+    "expected_tool": "similar",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Gündoğan"
+      ],
+      "league": "Bundesliga"
+    },
+    "stratum": "near-boundary",
+    "boundary": "similar-discover",
+    "notes": "league-scoped similar, group phrasing"
+  },
+  {
+    "cluster": "si-offers",
+    "case": "Qui d'autre a les mêmes apports que Frimpong ?",
+    "expected_tool": "similar",
+    "language": "fr",
+    "expected_args": {
+      "players": [
+        "Frimpong"
+      ],
+      "league": null
+    },
+    "stratum": "near-boundary",
+    "boundary": "analyze-similar",
+    "notes": "contribution framing is adjacent to single-player analysis"
+  },
+  {
+    "cluster": "si-adv-discover",
+    "case": "Find profiles in the Gallagher mold across the Big 5",
+    "expected_tool": "similar",
+    "language": "en",
+    "expected_args": {
+      "players": [
+        "Gallagher"
+      ],
+      "league": "Big 5"
+    },
+    "stratum": "adversarial",
+    "boundary": "similar-discover",
+    "notes": "ADVERSARIAL: 'find' sounds discover; named player + 'mold' keeps it similar"
+  },
+  {
+    "cluster": "di-leaderboard",
+    "case": "Serie A's top-rated center-backs this season",
+    "expected_tool": "discover",
+    "language": "en",
+    "expected_args": {
+      "criteria": {
+        "position": "center back",
+        "league": "Serie A",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "grade leaderboard; top_n null = router default 5"
+  },
+  {
+    "cluster": "di-leaderboard",
+    "case": "Les milieux les mieux notés de La Liga",
+    "expected_tool": "discover",
+    "language": "fr",
+    "expected_args": {
+      "criteria": {
+        "position": "midfielder",
+        "league": "La Liga",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "grade ranking is the supported default"
+  },
+  {
+    "cluster": "di-rank",
+    "case": "Qui délivre le plus de passes décisives en Ligue 1 ?",
+    "expected_tool": "discover",
+    "language": "fr",
+    "expected_args": {
+      "criteria": {
+        "position": null,
+        "league": "Ligue 1",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": "assists"
+      }
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "assists leaderboard, no position filter"
+  },
+  {
+    "cluster": "di-young-tracking",
+    "case": "Under-23 attacking midfielders worth tracking in the Bundesliga",
+    "expected_tool": "discover",
+    "language": "en",
+    "expected_args": {
+      "criteria": {
+        "position": "attacking midfielder",
+        "league": "Bundesliga",
+        "club": null,
+        "max_age": 23,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "young-player search; 'attacking midfielder' is a supported normalized position"
+  },
+  {
+    "cluster": "di-sentinel",
+    "case": "Des milieux sentinelles en Ligue 1, ça existe ?",
+    "expected_tool": "discover",
+    "language": "fr",
+    "expected_args": {
+      "criteria": {
+        "position": "defensive midfielder",
+        "league": "Ligue 1",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "near-boundary",
+    "boundary": "similar-discover",
+    "notes": "style-of-play phrasing without a name is adjacent to similar"
+  },
+  {
+    "cluster": "di-batch",
+    "case": "Give me a batch of strikers to scout in La Liga",
+    "expected_tool": "discover",
+    "language": "en",
+    "expected_args": {
+      "criteria": {
+        "position": "striker",
+        "league": "La Liga",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "near-boundary",
+    "boundary": "discover-shortlist",
+    "notes": "'batch to scout' list flavor"
+  },
+  {
+    "cluster": "di-need",
+    "case": "We need someone who can lock down the left flank in Serie A",
+    "expected_tool": "discover",
+    "language": "en",
+    "expected_args": {
+      "criteria": {
+        "position": "left-back",
+        "league": "Serie A",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "squad need → criteria; 'lock down the left flank' maps to left-back, no unsupported attribute recorded"
+  },
+  {
+    "cluster": "di-need",
+    "case": "Il nous faut un milieu défensif pour la Premier League",
+    "expected_tool": "discover",
+    "language": "fr",
+    "expected_args": {
+      "criteria": {
+        "position": "defensive midfielder",
+        "league": "Premier League",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "squad need → criteria; no attribute filter"
+  },
+  {
+    "cluster": "di-adv-analyze",
+    "case": "Analyze which young keepers are leading the way in Serie A",
+    "expected_tool": "discover",
+    "language": "en",
+    "expected_args": {
+      "criteria": {
+        "position": "goalkeeper",
+        "league": "Serie A",
+        "club": null,
+        "max_age": 23,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "adversarial",
+    "boundary": null,
+    "notes": "ADVERSARIAL: 'analyze' word, unnamed group → discover"
+  },
+  {
+    "cluster": "di-adv-selection",
+    "case": "Prépare-moi une sélection d'ailiers de la Premier League",
+    "expected_tool": "discover",
+    "language": "fr",
+    "expected_args": {
+      "criteria": {
+        "position": "winger",
+        "league": "Premier League",
+        "club": null,
+        "max_age": null,
+        "top_n": null,
+        "rank_by": null
+      }
+    },
+    "stratum": "adversarial",
+    "boundary": "discover-shortlist",
+    "notes": "ADVERSARIAL: 'sélection' memory flavor, unnamed group → discover"
+  },
+  {
+    "cluster": "sl-add",
+    "case": "Save Oyarzabal for later",
+    "expected_tool": "shortlist",
+    "language": "en",
+    "expected_args": {
+      "operation": "add",
+      "players": [
+        "Oyarzabal"
+      ],
+      "list_name": "default"
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "save operation"
+  },
+  {
+    "cluster": "sl-add",
+    "case": "Merino, garde-le de côté",
+    "expected_tool": "shortlist",
+    "language": "fr",
+    "expected_args": {
+      "operation": "add",
+      "players": [
+        "Merino"
+      ],
+      "list_name": "default"
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "keep-aside memory intent"
+  },
+  {
+    "cluster": "sl-view",
+    "case": "What have I bookmarked so far?",
+    "expected_tool": "shortlist",
+    "language": "en",
+    "expected_args": {
+      "operation": "view",
+      "players": null,
+      "list_name": "default"
+    },
+    "stratum": "near-boundary",
+    "boundary": "discover-shortlist",
+    "notes": "'bookmarked' metaphor for the saved list"
+  },
+  {
+    "cluster": "sl-view",
+    "case": "Montre-moi ce qu'on a gardé",
+    "expected_tool": "shortlist",
+    "language": "fr",
+    "expected_args": {
+      "operation": "view",
+      "players": null,
+      "list_name": "default"
+    },
+    "stratum": "near-boundary",
+    "boundary": "discover-shortlist",
+    "notes": "recall of the saved list"
+  },
+  {
+    "cluster": "sl-view",
+    "case": "Bring up my saved list",
+    "expected_tool": "shortlist",
+    "language": "en",
+    "expected_args": {
+      "operation": "view",
+      "players": null,
+      "list_name": "default"
+    },
+    "stratum": "near-boundary",
+    "boundary": "discover-shortlist",
+    "notes": "recall of the saved list"
+  },
+  {
+    "cluster": "sl-clear",
+    "case": "Delete everything on my list",
+    "expected_tool": "shortlist",
+    "language": "en",
+    "expected_args": {
+      "operation": "clear",
+      "players": null,
+      "list_name": "default"
+    },
+    "stratum": "clear-cut",
+    "boundary": null,
+    "notes": "clear operation"
+  },
+  {
+    "cluster": "sl-clear",
+    "case": "On repart de zéro sur ma liste",
+    "expected_tool": "shortlist",
+    "language": "fr",
+    "expected_args": {
+      "operation": "clear",
+      "players": null,
+      "list_name": "default"
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit clear"
+  },
+  {
+    "cluster": "sl-implicit-add",
+    "case": "Keep Toney in mind for January",
+    "expected_tool": "shortlist",
+    "language": "en",
+    "expected_args": {
+      "operation": "add",
+      "players": [
+        "Toney"
+      ],
+      "list_name": "default"
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit save, name in query"
+  },
+  {
+    "cluster": "sl-implicit-add",
+    "case": "Tagliafico, retiens-le pour la réunion",
+    "expected_tool": "shortlist",
+    "language": "fr",
+    "expected_args": {
+      "operation": "add",
+      "players": [
+        "Tagliafico"
+      ],
+      "list_name": "default"
+    },
+    "stratum": "implicit",
+    "boundary": null,
+    "notes": "implicit save, name in query"
+  },
+  {
+    "cluster": "sl-adv-search",
+    "case": "Cherche dans mes favoris",
+    "expected_tool": "shortlist",
+    "language": "fr",
+    "expected_args": {
+      "operation": "view",
+      "players": null,
+      "list_name": "default"
+    },
+    "stratum": "adversarial",
+    "boundary": "discover-shortlist",
+    "notes": "ADVERSARIAL: 'cherche' (discover word) + memory intent → view"
+  }
 ]

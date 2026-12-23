@@ -1,30 +1,48 @@
 # evals/cfar_pilot/audit_datasets.py
 #
 # Slot-normalized template + shingle near-duplicate audit across ALL
-# dataset sets.  Replaces the tranche-1 audit that returned "clean" while
-# the adjudication confirmed contamination.  Blocks every class found in
-# review 3c01ea5:
+# dataset sets.  Blocks every contamination class from the adjudication
+# rounds (3c01ea5 and fc39a3c4):
 #
-#   · player-normalized template pairs across splits   (C22/H22 class)
-#   · same-player same-intent overlap across splits    (C25/H21 class)
-#   · dev/dev_hard template reuse                      (C22↔dev:22 class)
-#   · league/position/count slot swaps                 (C41/H41 class)
-#   · prompt-template variants                         (C42/C44 class)
+#   · player-normalized template pairs across splits     (C22/H22 class)
+#   · same-player same-tool overlap across splits        (C25/H21 class)
+#       — PARTIAL overlap: any shared player, not the full tuple
+#         (C26/H27 Kalimuendo class, round 2)
+#   · same-player same-tool overlap vs dev/dev_hard/review
+#                                                         (H04/H28/H37
+#                                                         class, round 2)
+#   · dev/dev_hard template reuse                        (C22↔dev:22 class)
+#   · league/position/count slot swaps                    (C41/H41 class)
+#   · prompt-example variants — QUERY examples only      (C42/C44 class;
+#         translation hints like "défenseurs centraux" → "center back"
+#         are NOT query examples, round 2)
+#   · mirrored split design — row-aligned tool/stratum/
+#     language/boundary patterns vs a within-marginal permutation null
+#                                                         (round 2,
+#                                                         blocking finding 1)
+#   · template-cluster overlap across splits + required cluster IDs
+#                                                         (round 2)
+#   · within-split near-duplicates                        (round 2)
 #
-# Near-duplicate checks apply to dev, dev_hard and review reference sets
-# — not just exact matches (the tranche-1 gap).  The ONE documented
-# exemption: the review set intentionally reuses the dev_hard ambiguous
-# cases as a persistent diagnostic set; those pairs are skipped and
-# recorded, never silently.
+# Normalization uses Unicode-aware word boundaries and longest-match
+# ordering: 'Rice' must not corrupt 'price', 'Son' must not corrupt
+# 'season', 'Raya' must not corrupt 'Rayan' (round 2, blocking finding 2).
+#
+# The ONE documented exemption: the review set intentionally reuses
+# the dev_hard ambiguous cases as a persistent diagnostic set; those
+# pairs are skipped and recorded, never silently.
 #
 # Thresholds are triage heuristics: every flagged pair lands in the
 # manual-review artifact.  The freeze refuses while any pair is
-# unresolved.
+# unresolved.  Literal similarity does NOT establish semantic
+# disjointness — the cluster and mirroring checks carry the semantic
+# load; the adjudicator carries the rest.
 
 from __future__ import annotations
 
 import difflib
 import json
+import random
 import re
 import unicodedata
 from pathlib import Path
@@ -35,10 +53,12 @@ _PROMPTS = _HERE / "prompts"
 _REPO_PROMPTS = _HERE.parent.parent / "prompts"
 _ARTIFACTS = _HERE / "artifacts"
 
-# cross-split near-dup triage thresholds (adjudication review values)
+# cross-split / within-split near-dup triage thresholds
 X_SPLIT_SM, X_SPLIT_JAC = 0.70, 0.55
 # vs dev/dev_hard/review reference sets — stricter
 REF_SM, REF_JAC = 0.78, 0.65
+# mirrored-design permutation check
+MIRROR_PERMS, MIRROR_SEED, MIRROR_Q = 2000, 20241222, 0.99
 
 _LEAGUES = [
     "champions league", "ligue des champions", "premier league",
@@ -46,16 +66,27 @@ _LEAGUES = [
     "jupiler pro league", "championnat anglais", "championnat",
     "league",
 ]
+# singular + plural surface forms; longest-match ordering makes
+# 'defensive midfielder' win over 'midfielder', 'defenseurs centraux'
+# over 'defenseurs'.
 _POSITIONS = [
-    "defensive midfielder", "milieu defensif", "milieu défensif",
-    "milieu offensif", "offensive midfielder", "center back",
-    "centre back", "defenseur central", "défenseur central",
-    "left back", "left-back", "right back", "right-back",
-    "goalkeeper", "gardien", "winger", "ailleur", "ailiers",
-    "striker", "attaquant", "attaquants", "midfielder", "milieu",
-    "milieux", "defender", "defenseur", "défenseur", "lateral",
-    "latéraux", "latéral", "buteur", "buteurs", "passeur", "passeurs",
-    "ailiers gauches", "back",
+    "defensive midfielder", "defensive midfielders",
+    "milieu defensif", "milieux defensifs",
+    "milieu offensif", "milieux offensifs",
+    "offensive midfielder", "offensive midfielders",
+    "attacking midfielder", "attacking midfielders",
+    "center back", "center backs", "centre back", "centre backs",
+    "defenseur central", "defenseurs centraux",
+    "arriere central", "arrieres centraux",
+    "left back", "left backs", "left-back", "left-backs",
+    "right back", "right backs", "right-back", "right-backs",
+    "goalkeeper", "goalkeepers", "gardien", "gardiens",
+    "winger", "wingers", "ailleur", "ailleurs",
+    "striker", "strikers", "attaquant", "attaquants",
+    "midfielder", "midfielders", "milieu", "milieux",
+    "defender", "defenders", "defenseur", "defenseurs",
+    "lateral", "lateraux", "buteur", "buteurs",
+    "passeur", "passeurs", "keeper", "keepers",
 ]
 _NUM_RE = [
     (re.compile(r"\bu\s?2\d\b", re.I), "N"),
@@ -70,6 +101,17 @@ def _fold(s: str) -> str:
     return "".join(c for c in s if not unicodedata.combining(c)).lower()
 
 
+def _slot(s: str, names: list[str], marker: str) -> str:
+    """Longest-first, word-boundary-safe entity slotting.  Raw substring
+    replacement corrupted real cases — 'Rice' ate 'price', 'Son' ate
+    'season', 'Raya' ate 'Rayan' (round 2, blocking finding 2)."""
+    folded = sorted({_fold(n) for n in names if _fold(n).strip()},
+                    key=len, reverse=True)
+    for n in folded:
+        s = re.sub(rf"(?<!\w){re.escape(n)}(?!\w)", marker, s)
+    return s
+
+
 def norm(text: str, players: list[str] | None = None) -> str:
     """Slot normalization: players→P, leagues→L, positions→S, numbers→N.
     This is what makes 'Qui est le meilleur entre A et B ?' collide with
@@ -78,12 +120,9 @@ def norm(text: str, players: list[str] | None = None) -> str:
     stripping them would delete entities instead of slotting them, which
     inflates SequenceMatcher ratios between unrelated short queries."""
     s = _fold(text)
-    for p in sorted(players or [], key=len, reverse=True):
-        s = s.replace(_fold(p), "P")
-    for lg in sorted(_LEAGUES, key=len, reverse=True):
-        s = s.replace(lg, " L ")
-    for pos in sorted(_POSITIONS, key=len, reverse=True):
-        s = s.replace(pos, " S ")
+    s = _slot(s, players or [], "P")
+    s = _slot(s, _LEAGUES, " L ")
+    s = _slot(s, _POSITIONS, " S ")
     for rx, rep in _NUM_RE:
         s = rx.sub(rep, s)
     s = re.sub(r"[^a-z0-9PLSN ]+", " ", s)
@@ -113,6 +152,12 @@ def _players_of(cases: list[dict]) -> list[str]:
     return out
 
 
+def _player_set(c: dict) -> set[str]:
+    return {_fold(p) for p in
+            (c.get("expected_args") or {}).get("players", []) or []
+            if _fold(p).strip()}
+
+
 def load_sets() -> dict[str, list[dict]]:
     sets = {}
     for name in ("calibration", "heldout", "dev", "dev_hard",
@@ -124,39 +169,41 @@ def load_sets() -> dict[str, list[dict]]:
 
 
 # ------------------------------------------------------------------ #
-# Prompt templates                                                     #
+# Prompt query examples                                               #
 # ------------------------------------------------------------------ #
-def prompt_templates() -> set[str]:
-    """Slot-normalized query templates quoted in the scorer prompt and
-    the production router prompt (≥3 words — bare entity names are not
-    templates)."""
+def prompt_query_examples() -> set[str]:
+    """Actual QUERY examples quoted in the scorer prompt and the
+    production router prompt — nothing else.  Translation hints
+    ("défenseurs centraux" → "center back") are followed by a quoted
+    string after the arrow and are NOT queries; format/jailbreak
+    fragments are not followed by a routing arrow at all."""
     out: set[str] = set()
 
-    def extract(text: str) -> None:
-        for m in re.findall(r"(?<![A-Za-z])'([^']{8,})'", text):
-            out.add(m)
-        for m in re.findall(r'"([^"]{8,})"', text):
-            out.add(m)
-
     scorer = json.loads((_PROMPTS / "tool_router_v0.1.json").read_text())
-    extract(scorer["instructions"])
-    extract(" ".join(scorer["criteria"].values()))
-    extract((_REPO_PROMPTS / "router_v0.4.j2").read_text())
+    for text in [scorer["instructions"]] + list(scorer["criteria"].values()):
+        out |= set(re.findall(r"'([^']{8,})'", text))
+
+    router = (_REPO_PROMPTS / "router_v0.4.j2").read_text()
+    for m in re.finditer(r'"([^"\n]{8,})"\s*→\s*(?!["\'])', router):
+        out.add(m.group(1))
+
     example_players = ["Bellingham", "Mbappe", "Mbappé", "Yamal",
                        "Cherki", "Doué", "Doue", "Pedri", "Rayan",
                        "Khusanov", "Tarkowski", "Jacquet", "Richards",
-                       "Acheampong", "Saliba", "Désiré"]
+                       "Acheampong", "Saliba", "Désiré", "Kanté",
+                       "Kante", "Haaland"]
     return {norm(t, example_players) for t in out
             if len(norm(t, example_players).split()) >= 3}
 
 
 # ------------------------------------------------------------------ #
-# The audit                                                            #
+# The audit                                                           #
 # ------------------------------------------------------------------ #
 def run(write_artifact: bool = True,
         sets: dict[str, list[dict]] | None = None) -> dict:
     """`sets` lets tests inject synthetic reproductions of the
-    adjudication counterexamples; production always loads from disk."""
+    adjudication counterexamples and the rejected-dataset negative
+    control; production always loads from disk."""
     sets = sets if sets is not None else load_sets()
     cal, held = sets.get("calibration", []), sets.get("heldout", [])
     refs = {k: v for k, v in sets.items()
@@ -185,21 +232,39 @@ def run(write_artifact: bool = True,
                      sname, c, n)
             seen[n] = (sname, c)
 
-    # 2 — same-player same-tool overlap across splits (C25/H21 class)
-    by_key: dict[tuple, tuple] = {}
+    # 2 — same-player same-tool overlap across splits — PARTIAL:
+    # any shared player flags (C26/H27 Kalimuendo class)
+    for c in cal:
+        if not _player_set(c):
+            continue
+        for h in held:
+            if h["expected_tool"] != c["expected_tool"]:
+                continue
+            shared = _player_set(c) & _player_set(h)
+            if shared:
+                flag("same-player-intent", "calibration", c,
+                     "heldout", h,
+                     f"shared={sorted(shared)} "
+                     f"tool={c['expected_tool']}")
+
+    # 3 — same-player same-tool overlap vs reference sets
+    #     (H04 Lautaro / H28 Osimhen / H37 Rodri class)
     for sname, cases in (("calibration", cal), ("heldout", held)):
         for c in cases:
-            pl = tuple(sorted(_fold(p) for p in
-                              (c.get("expected_args") or {}).get("players", []) or []))
-            if not pl:
+            if not _player_set(c):
                 continue
-            k = (pl, c["expected_tool"])
-            if k in by_key and by_key[k][0] != sname:
-                flag("same-player-intent", by_key[k][0], by_key[k][1],
-                     sname, c, f"players={pl} tool={c['expected_tool']}")
-            by_key[k] = (sname, c)
+            for rname, rcases in refs.items():
+                for rc in rcases:
+                    if rc.get("expected_tool") != c["expected_tool"]:
+                        continue
+                    shared = _player_set(c) & _player_set(rc)
+                    if shared:
+                        flag("ref-player-overlap", sname, c,
+                             rname, rc,
+                             f"shared={sorted(shared)} "
+                             f"tool={c['expected_tool']}")
 
-    # 3 — near-duplicates: cross-split and vs reference sets.
+    # 4 — near-duplicates: cross-split, within-split, vs references.
     # Thresholds apply PER METRIC: seq on slot-normalized text catches
     # template variants (C22/H22, C41/H41); shingle jaccard on literal
     # words catches shared boilerplate.  max(seq, jac) against the
@@ -210,12 +275,25 @@ def run(write_artifact: bool = True,
         return (seq_ratio(na, nb),
                 jaccard(shingles(a["case"]), shingles(b["case"])))
 
-    for ca in cal:
-        for cb in held:
-            sm, jac = pair_metrics(ca, cb)
-            if sm >= X_SPLIT_SM or jac >= X_SPLIT_JAC:
-                flag("near-dup-cross-split", "calibration", ca,
-                     "heldout", cb, f"seq={sm:.2f} jac={jac:.2f}")
+    def near_check(pairs: list[tuple[str, dict, str, dict]], kind: str,
+                   sm_t: float, jac_t: float) -> None:
+        for sa, a, sb, b in pairs:
+            sm, jac = pair_metrics(a, b)
+            if sm >= sm_t or jac >= jac_t:
+                flag(kind, sa, a, sb, b, f"seq={sm:.2f} jac={jac:.2f}")
+
+    near_check([("calibration", ca, "heldout", cb)
+                for ca in cal for cb in held],
+               "near-dup-cross-split", X_SPLIT_SM, X_SPLIT_JAC)
+    near_check([("calibration", cal[i], "calibration", cal[j])
+                for i in range(len(cal))
+                for j in range(i + 1, len(cal))],
+               "near-dup-within-split", X_SPLIT_SM, X_SPLIT_JAC)
+    near_check([("heldout", held[i], "heldout", held[j])
+                for i in range(len(held))
+                for j in range(i + 1, len(held))],
+               "near-dup-within-split", X_SPLIT_SM, X_SPLIT_JAC)
+    ref_pairs = []
     for sname, cases in (("calibration", cal), ("heldout", held)):
         for c in cases:
             for rname, rcases in refs.items():
@@ -224,21 +302,85 @@ def run(write_artifact: bool = True,
                     if {sname, rname} == {"review_missing_context",
                                           "dev_hard"}:
                         continue
-                    sm, jac = pair_metrics(c, rc)
-                    if sm >= REF_SM or jac >= REF_JAC:
-                        flag("near-dup-reference", sname, c,
-                             rname, rc, f"seq={sm:.2f} jac={jac:.2f}")
+                    ref_pairs.append((sname, c, rname, rc))
+    near_check(ref_pairs, "near-dup-reference", REF_SM, REF_JAC)
 
-    # 4 — prompt-template variants (slot-normalized)
-    templates = prompt_templates()
+    # 5 — prompt-query-example variants (slot-normalized containment)
+    templates = prompt_query_examples()
     for sname, cases in (("calibration", cal), ("heldout", held)):
         for c in cases:
             n = ncase(c)
             for t in templates:
                 if (t in n or n in t) and len(t.split()) >= 3:
-                    flag("prompt-template", sname, c, "prompt", {"case": t},
-                         t)
+                    flag("prompt-template", sname, c, "prompt",
+                         {"case": t}, t)
                     break
+
+    # 6 — mirrored split design: row-aligned tool/stratum/language/
+    #     boundary patterns vs a within-marginal permutation null
+    mirror = None
+    if cal and held:
+        def _key(c: dict) -> tuple:
+            return (c.get("expected_tool"), c.get("stratum"),
+                    c.get("language"), c.get("boundary"))
+
+        n = min(len(cal), len(held))
+        obs = sum(1 for i in range(n) if _key(cal[i]) == _key(held[i]))
+        obs_tool = sum(1 for i in range(n)
+                       if cal[i].get("expected_tool")
+                       == held[i].get("expected_tool"))
+        rng = random.Random(MIRROR_SEED)
+        idx = list(range(len(held)))
+        null, null_tool = [], []
+        for _ in range(MIRROR_PERMS):
+            rng.shuffle(idx)
+            null.append(sum(1 for i in range(n)
+                            if _key(cal[i]) == _key(held[idx[i]])))
+            null_tool.append(sum(1 for i in range(n)
+                                 if cal[i].get("expected_tool")
+                                 == held[idx[i]].get("expected_tool")))
+        null_s = sorted(null)
+        q = null_s[min(len(null_s) - 1, int(MIRROR_Q * len(null_s)))]
+        q_tool = sorted(null_tool)[
+            min(len(null_tool) - 1, int(MIRROR_Q * len(null_tool)))]
+        mirror = {
+            "observed_tuple_matches": obs,
+            "observed_tool_matches": obs_tool,
+            "null_tuple_mean": sum(null) / len(null),
+            "null_tuple_q99": q,
+            "null_tool_mean": sum(null_tool) / len(null_tool),
+            "null_tool_q99": q_tool,
+            "perms": MIRROR_PERMS,
+        }
+        if obs > q:
+            flag("mirrored-design", "calibration", cal[0], "heldout",
+                 held[0],
+                 f"row-aligned design fields: {obs}/{n} matches "
+                 f"(null q99={q})")
+        if obs_tool > q_tool:
+            flag("mirrored-design-tool", "calibration", cal[0],
+                 "heldout", held[0],
+                 f"row-aligned tools: {obs_tool}/{n} matches "
+                 f"(null q99={q_tool})")
+
+    # 7 — template clusters: required IDs, disjoint across splits
+    cluster_sizes: dict[str, dict[str, int]] = {}
+    for sname, cases in (("calibration", cal), ("heldout", held)):
+        cluster_sizes[sname] = {}
+        for c in cases:
+            cl = c.get("cluster")
+            if not cl:
+                flag("cluster-missing", sname, c, "protocol", {},
+                     "every case must carry a template-cluster ID")
+                continue
+            cluster_sizes[sname][cl] = \
+                cluster_sizes[sname].get(cl, 0) + 1
+    cal_cl = set(cluster_sizes.get("calibration", {}))
+    held_cl = set(cluster_sizes.get("heldout", {}))
+    for cl in sorted(cal_cl & held_cl):
+        flag("cluster-overlap", "calibration", {"case": cl},
+             "heldout", {"case": cl},
+             "template cluster appears in both splits")
 
     # documented intentional reuse, recorded never silent
     reuse = []
@@ -255,7 +397,10 @@ def run(write_artifact: bool = True,
                 "dev_hard ambiguous cases as a diagnostic set — not "
                 "independent held-out evidence.",
         "thresholds": {"cross_split": [X_SPLIT_SM, X_SPLIT_JAC],
-                       "reference": [REF_SM, REF_JAC]},
+                       "reference": [REF_SM, REF_JAC],
+                       "mirror_q": MIRROR_Q},
+        "mirroring": mirror,
+        "cluster_sizes": cluster_sizes,
     }
     if write_artifact:
         _ARTIFACTS.mkdir(exist_ok=True)
@@ -270,6 +415,11 @@ def main() -> None:
     for f in report["findings"]:
         print(f"  [{f['kind']}] {f['a_set']}: {f['a']!r}")
         print(f"      vs {f['b_set']}: {f['b']!r}  ({f['detail']})")
+    if m := report.get("mirroring"):
+        print(f"mirroring: tuple {m['observed_tuple_matches']} "
+              f"(null q99 {m['null_tuple_q99']}), "
+              f"tool {m['observed_tool_matches']} "
+              f"(null q99 {m['null_tool_q99']})")
     print(f"intentional review↔dev_hard reuse: "
           f"{len(report['intentional_reuse_review_of_devhard'])} (documented)")
     if report["findings"]:
