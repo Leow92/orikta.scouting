@@ -2,9 +2,12 @@
 #
 # Agentic orchestrator: an LLM loop that plans tool calls, observes their
 # outputs, and decides the next action until the user's question is fully
-# answered.  Single-tool queries complete in one turn (finish=true); multi-
-# step queries chain tools with arguments drawn from earlier observations.
-# Out-of-scope queries get a polite refusal.
+# answered.  final_answer is the canonical terminal control action: it
+# selects which observations (by stable source ID) become the user-visible
+# outputs and the answer layer's evidence, in order.  It is NOT a classifier
+# route and carries no prose.  Budget- or error-forced termination is logged
+# separately from model-initiated final_answer.  Out-of-scope queries get a
+# polite refusal.
 
 from __future__ import annotations
 import json
@@ -45,7 +48,6 @@ def _llm_turn(messages: list[dict]) -> dict | None:
         result = json.loads(raw)
         pipeline_log.log(
             f"[router] Action: {result.get('action', '?')} | "
-            f"Finish: {result.get('finish', '?')} | "
             f"Language: {result.get('language', '?')}",
             level="success",
         )
@@ -203,6 +205,26 @@ def _invented_names(names: list, user_query: str, observations_text: str) -> lis
 
 
 # ------------------------------------------------------------------ #
+# Source-ID validation (final_answer guard)                            #
+# ------------------------------------------------------------------ #
+def _validate_source_ids(ids, collected: list[str]) -> tuple[bool, str]:
+    """final_answer's source_ids must reference collected observations,
+    without duplicates.  Unknown or duplicate IDs are hard errors: the
+    final_answer is rejected and the orchestrator is asked to correct
+    it — never silently coerced to 'all outputs'."""
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        return False, ("source_ids must be a list of source ID strings "
+                       '("s1", "s2", ...).')
+    unknown = [i for i in ids if i not in collected]
+    if unknown:
+        return False, (f"Unknown source ID(s) {unknown}. Available: "
+                       f"{collected or 'none — no tool has run yet'}.")
+    if len(ids) != len(set(ids)):
+        return False, "Duplicate source ID(s) in source_ids."
+    return True, ""
+
+
+# ------------------------------------------------------------------ #
 # Observation sanitization                                             #
 # ------------------------------------------------------------------ #
 def _sanitize_observation(md: str, cap: int = OBSERVATION_CHAR_CAP) -> str:
@@ -227,34 +249,24 @@ def _sanitize_observation(md: str, cap: int = OBSERVATION_CHAR_CAP) -> str:
 # ------------------------------------------------------------------ #
 # Final assembly                                                       #
 # ------------------------------------------------------------------ #
-def _assemble_final(message: str, outputs: list[str], language: str,
+def _assemble_final(outputs: list[str], language: str,
                     truncated: bool = False) -> str:
-    """Final answer = optional LLM lead-in + tool outputs verbatim.
+    """Deliverable body = the selected tool outputs verbatim, separated by
+    horizontal rules.  The router writes no prose — the answer layer's
+    synthesized answer sits above this body.
 
-    The lead-in flows into the first output with a plain blank line; the
-    tool outputs themselves are separated by horizontal rules.
+    Internal section breaks inside a tool output must not be confused with
+    the deliverable's source boundaries (the answer layer numbers sources
+    per tool output, and the UI splits the body on SEPARATOR): rewrite
+    them to an equivalent horizontal rule so SEPARATOR separates tool
+    outputs only.
     """
-    lead_in = (message or "").strip()
-    # Internal section breaks inside a tool output must not be confused with
-    # the deliverable's source boundaries (the answer layer numbers sources
-    # per tool output, and the UI splits the body on SEPARATOR): rewrite
-    # them to an equivalent horizontal rule so SEPARATOR separates tool
-    # outputs only.
     parts = [p.replace(SEPARATOR, "\n\n***\n\n") for p in outputs]
     if truncated:
         parts.append(_truncated_note(language))
-    if not lead_in and not parts:
+    if not parts:
         return _default_out_of_scope(language)
-
-    chunks: list[str] = []
-    if lead_in:
-        chunks.append(lead_in + ("\n\n" + parts[0] if parts else ""))
-        parts = parts[1:]
-    chunks.extend(parts)
-
-    if not chunks:
-        return _default_out_of_scope(language)
-    return SEPARATOR.join(chunks) if len(chunks) > 1 else chunks[0]
+    return SEPARATOR.join(parts) if len(parts) > 1 else parts[0]
 
 
 # ------------------------------------------------------------------ #
@@ -268,15 +280,21 @@ def _synthesize_answer(
     on_delta=None,
 ) -> str:
     """One narrative call that answers the user's question, grounded in the
-    collected tool outputs.  The deterministic outputs (tables, graphs,
-    reports) are shown beneath it verbatim — this layer is the answer,
-    they are the evidence.  `on_delta(text)`, when given, receives the
-    answer's text chunks as they arrive (live streaming to the client)."""
+    SELECTED tool outputs (the evidence final_answer chose).  The
+    deterministic outputs (tables, graphs, reports) are shown beneath it
+    verbatim — this layer is the answer, they are the evidence.  An empty
+    selection is valid: the layer answers conversationally (guidance,
+    clarification) with no sources.  `on_delta(text)`, when given, receives
+    the answer's text chunks as they arrive (live streaming to the client)."""
     tools = output_tools or ["tool"] * len(outputs)
     sections = []
     for i, (tool, out) in enumerate(zip(tools, outputs), 1):
         sections.append(f"## Source {i} — {tool}\n{_sanitize_observation(out)}")
-    context = "\n\n".join(sections)
+    context = "\n\n".join(sections) or (
+        "(No tool sources were selected — answer the user's question "
+        "conversationally: guidance, clarification, or a short explanation. "
+        "Do not invent player data.)"
+    )
     if len(context) > 12000:
         context = context[:12000] + "\n…(truncated)"
     prompt = render("answer_v0.3.j2", user_query=user_query, sources=context)
@@ -313,16 +331,18 @@ def _deliver(
     outputs: list[str],
     language: str,
     skip_llm: bool,
-    lead_in: str = "",
     truncated: bool = False,
     trace: "Trace | None" = None,
     output_tools: list[str] | None = None,
     on_delta=None,
+    conversational: bool = False,
 ) -> tuple[str, str]:
     """Assemble the deliverable: a synthesized answer to the user's question
-    on top, the collected tool outputs verbatim beneath.  When synthesis is
-    skipped (fast preview) or fails, the orchestrator's lead-in is used."""
-    if outputs and not skip_llm:
+    on top, the SELECTED tool outputs verbatim beneath.  `conversational`
+    marks a final_answer with an empty selection — the answer layer replies
+    with no sources.  When synthesis is skipped (fast preview) or fails,
+    the outputs (or the guidance default) stand alone."""
+    if (outputs or conversational) and not skip_llm:
         t0 = time.perf_counter()
         answer = _synthesize_answer(user_query, outputs, language,
                                     output_tools=output_tools, on_delta=on_delta)
@@ -330,9 +350,11 @@ def _deliver(
             trace.add("synthesis", latency_ms=round((time.perf_counter() - t0) * 1000, 1),
                       chars=len(answer), used=bool(answer))
         if answer:
-            body = _assemble_final("", outputs, language, truncated=truncated)
+            if not outputs:
+                return answer, language
+            body = _assemble_final(outputs, language, truncated=truncated)
             return answer + SEPARATOR + body, language
-    return _assemble_final(lead_in, outputs, language, truncated=truncated), language
+    return _assemble_final(outputs, language, truncated=truncated), language
 
 
 # ------------------------------------------------------------------ #
@@ -342,7 +364,13 @@ def route_query(user_query: str, skip_llm: bool = False,
                 on_answer_delta=None) -> tuple[str, str]:
     """
     Agentic orchestrator.  Plans tool calls, observes their outputs, and
-    iterates until the question is answered.
+    iterates until final_answer selects the deliverable sources.
+
+    Every observation gets a stable source ID ("s1", "s2", ...).  The
+    final_answer action selects which of them the user sees and the answer
+    layer uses, in order; unselected observations stay trace-only.
+    Budget- or error-forced termination is logged separately
+    (tool_budget_exhausted / turn_budget_exhausted / llm_error).
 
     `on_answer_delta(text)`, when given, receives the synthesized answer's
     text chunks as they arrive from the narrative LLM (live streaming).
@@ -359,6 +387,7 @@ def route_query(user_query: str, skip_llm: bool = False,
     ]
     outputs: list[str] = []
     output_tools: list[str] = []   # tool name per output, for citations
+    source_ids: list[str] = []     # "s1", "s2", ... parallel to outputs
     language = "English"
     tool_calls = 0
     observations_text = ""   # accumulated observations, for the name guard
@@ -382,7 +411,6 @@ def route_query(user_query: str, skip_llm: bool = False,
         trace.add("turn", n=turn_no + 1,
                   latency_ms=round((time.perf_counter() - t_turn) * 1000, 1),
                   action=routing.get("action"), args=routing.get("args"),
-                  finish=bool(routing.get("finish")),
                   language=routing.get("language"))
 
         # LLM/API-level failure
@@ -398,7 +426,7 @@ def route_query(user_query: str, skip_llm: bool = False,
         if thought:
             pipeline_log.log(f"[router] Thought: {thought}")
 
-        # ---- terminal actions ----
+        # ---- guardrail terminals ----
         if action == "blocked":
             pipeline_log.log("[router] Guardrail triggered — query blocked", level="warning")
             msg = (routing.get("message") or "").strip() or _default_blocked(language)
@@ -411,20 +439,46 @@ def route_query(user_query: str, skip_llm: bool = False,
             trace.write("out_of_scope", output_chars=len(msg))
             return msg, language
 
-        if action == "final":
-            pipeline_log.log("[router] Final answer assembled "
-                             f"({len(outputs)} tool output(s))", level="success")
-            response, lang = _deliver(user_query, outputs, language, skip_llm,
-                                      lead_in=routing.get("message") or "", trace=trace,
-                                      output_tools=output_tools,
-                                      on_delta=on_answer_delta)
-            trace.write("final", outputs=len(outputs), output_chars=len(response))
+        # ---- canonical terminal: final_answer ----
+        if action == "final_answer":
+            args = routing.get("args")
+            ids = args.get("source_ids") if isinstance(args, dict) else None
+            valid, problem = _validate_source_ids(ids, source_ids)
+            if not valid:
+                pipeline_log.log(f"[router] final_answer rejected: {problem}",
+                                 level="warning")
+                trace.add("source_id_error", problem=problem, ids=ids,
+                          turn=turn_no + 1)
+                messages.append({"role": "assistant", "content": json.dumps(routing)})
+                messages.append({
+                    "role": "user",
+                    "content": (f"⚠️ Rejected final_answer: {problem} "
+                                "Return a corrected final_answer."),
+                })
+                continue
+            selected = list(ids)
+            by_id = dict(zip(source_ids, range(len(source_ids))))
+            sel_outputs = [outputs[by_id[s]] for s in selected]
+            sel_tools = [output_tools[by_id[s]] for s in selected]
+            unselected = [s for s in source_ids if s not in selected]
+            pipeline_log.log(
+                f"[router] final_answer — sources {selected}"
+                + (f" (trace-only: {unselected})" if unselected else ""),
+                level="success")
+            response, lang = _deliver(user_query, sel_outputs, language, skip_llm,
+                                      trace=trace, output_tools=sel_tools,
+                                      on_delta=on_answer_delta,
+                                      conversational=not selected)
+            trace.write("final_answer", source_ids=selected,
+                        unselected_source_ids=unselected,
+                        outputs=len(sel_outputs), output_chars=len(response))
             return response, lang
 
         # ---- tool actions ----
         if action in _TOOL_ACTIONS:
             if tool_calls >= MAX_TOOL_CALLS:
-                pipeline_log.log("[router] Tool budget exhausted — forcing final", level="warning")
+                pipeline_log.log("[router] Tool budget exhausted — forced termination",
+                                 level="warning")
                 response, lang = _deliver(user_query, outputs, language, skip_llm,
                                           truncated=True, trace=trace,
                                           output_tools=output_tools,
@@ -455,31 +509,22 @@ def route_query(user_query: str, skip_llm: bool = False,
                 action, args,
                 language=language, skip_llm=skip_llm, user_query=user_query,
             )
-            trace.add("tool_call", action=action, args=args,
+            sid = f"s{len(outputs) + 1}"
+            trace.add("tool_call", action=action, args=args, source_id=sid,
                       latency_ms=round((time.perf_counter() - t_tool) * 1000, 1),
                       ok=not observation.startswith("⚠️"),
                       output_chars=len(observation))
             tool_calls += 1
             outputs.append(observation)
             output_tools.append(action)
-
-            if routing.get("finish"):
-                pipeline_log.log(f"[router] finish=true — returning {action} output", level="success")
-                # deliver EVERYTHING collected so far — a chained call
-                # (discover → shortlist) must not drop earlier outputs
-                response, lang = _deliver(user_query, outputs, language,
-                                          skip_llm, trace=trace,
-                                          output_tools=output_tools,
-                                          on_delta=on_answer_delta)
-                trace.write("finish_true", action=action, output_chars=len(response))
-                return response, lang
+            source_ids.append(sid)
 
             sanitized = _sanitize_observation(observation)
             observations_text += f"\n{sanitized}"
             messages.append({"role": "assistant", "content": json.dumps(routing)})
             messages.append({
                 "role": "user",
-                "content": f"Observation from {action}:\n\n{sanitized}",
+                "content": f"Observation from {action} (source {sid}):\n\n{sanitized}",
             })
             continue
 
@@ -488,11 +533,13 @@ def route_query(user_query: str, skip_llm: bool = False,
         messages.append({
             "role": "user",
             "content": (f"Unknown action '{action}'. Valid actions: "
-                        f"{', '.join(_TOOL_ACTIONS)}, final, blocked, out_of_scope."),
+                        f"{', '.join(_TOOL_ACTIONS)}, final_answer, blocked, "
+                        "out_of_scope."),
         })
 
-    # turn budget exhausted without a final decision
-    pipeline_log.log("[router] Turn budget exhausted — assembling partial answer", level="warning")
+    # turn budget exhausted without a final_answer — FORCED termination,
+    # logged separately from model-initiated final_answer
+    pipeline_log.log("[router] Turn budget exhausted — forced termination", level="warning")
     if outputs:
         response, lang = _deliver(user_query, outputs, language, skip_llm,
                                   truncated=True, trace=trace,
