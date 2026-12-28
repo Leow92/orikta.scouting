@@ -546,7 +546,7 @@ def analyze_player(
         positions = candidate_positions
 
         # ---- 7. Multi-position grades ----
-        pipeline_log.log(f"[analyze] Grade computed → role: {grade_bd.role}, score: {grade_bd.final_score:.1f}/80", level="success")
+        pipeline_log.log(f"[analyze] Grade computed → role: {grade_bd.role}, score: {grade_bd.final_score:.1f}/100", level="success")
         per_pos = compute_grade_for_positions(
             scout_df, positions,
             minutes=player_minutes,
@@ -555,8 +555,8 @@ def analyze_player(
         )
         per_pos_sorted = dict(sorted(per_pos.items(), key=lambda kv: kv[1].final_score, reverse=True))
 
-        multi_title = _t("### 🧮 Multi-position Grades /80", "### 🧮 Notes par poste /80", language)
-        rows = ["| Position | Score/80 | Top drivers | Missing |", "|---|---:|---|---|"]
+        multi_title = _t("### 🧮 Multi-position Grades /100", "### 🧮 Notes par poste /100", language)
+        rows = ["| Position | Score/100 | Top drivers | Missing |", "|---|---:|---|---|"]
         for role_key, bd in per_pos_sorted.items():
             top2 = sorted(bd.matched, key=lambda x: x[2], reverse=True)[:2]
             top_str = ", ".join(f"{m} (w={w:.2f})" for m, w, _ in top2) if top2 else "—"
@@ -614,8 +614,8 @@ def analyze_player(
             lines.append(f"| {r_label_print} | " + " | ".join(cells) + " |")
 
         style_note = _t(
-            "_Bold = best style per role and best role per style. Scores /80._",
-            "_Gras = meilleur style par poste et meilleur poste par style. Scores /80._",
+            "_Bold = best style per role and best role per style. Scores /100._",
+            "_Gras = meilleur style par poste et meilleur poste par style. Scores /100._",
             language,
         )
         style_md = style_title + "\n" + "\n".join(lines) + "\n\n" + style_note + "\n"

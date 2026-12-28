@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 from typing import Tuple, List, Dict, Optional
-import math
 import pandas as pd
 import numpy as np
 
@@ -23,6 +22,7 @@ from tools.grading import (
     NEGATIVE_KEYS, ALIASES,
     PLAY_STYLE_PRESETS, PLAY_STYLE_PRETTY,
 )
+from tools.similar import _profile_sim
 from utils.llm_analysis_comparison import compare_llm_workflow
 from utils.lang import _is_fr
 import utils.pipeline_log as pipeline_log
@@ -157,13 +157,7 @@ def _head_to_head_score(A: pd.Series, B: pd.Series, W: Dict[str, float]) -> Tupl
     scoreB = det["B_contrib"].sum() / wsum
     return float(scoreA), float(scoreB), det.sort_values("w", ascending=False)
 
-def _cosine_similarity(A: pd.Series, B: pd.Series) -> float:
-    a = A.values; b = B.values
-    na = math.sqrt((a * a).sum()); nb = math.sqrt((b * b).sum())
-    if na == 0 or nb == 0:
-        return 0.0
-    sim = float((a * b).sum() / (na * nb))
-    return max(0.0, min(1.0, (sim + 1) / 2.0)) * 100.0
+
 
 def _comparison_profile_md(
     name_a: str, profile_a: dict,
@@ -360,7 +354,7 @@ def compare_players(
                                 minutes=B.get("minutes", 0), league=B.get("league_name", ""),
                                 age=B.get("age"))
         pipeline_log.log(
-            f"[compare] Grades — {A_name}: {grade_A.final_score:.1f}/80 | {B_name}: {grade_B.final_score:.1f}/80",
+            f"[compare] Grades — {A_name}: {grade_A.final_score:.1f}/100 | {B_name}: {grade_B.final_score:.1f}/100",
             level="success",
         )
 
@@ -453,8 +447,9 @@ def compare_players(
         style_sep         = "|---|---:|---:|---|"
         style_rows_md     = "\n".join([style_header, style_sep] + style_rows) """
 
-        # Cosine similarity
-        similarity = _cosine_similarity(A_p, B_p)
+        # Profile similarity — same shape+level blend as the similar tool
+        # (cosine on positive percentile vectors inflates ~everything to 95+)
+        similarity = _profile_sim(A_p, B_p)
 
         # Deterministic header
         title      = f"### 🆚 Head-to-Head — {A_name} vs {B_name}"
@@ -464,8 +459,8 @@ def compare_players(
 
         # Grade comparison block
         grade_title = _t(
-            f"### 🏅 Role Grade — {role_label} /80",
-            f"### 🏅 Note de poste — {role_label} /80",
+            f"### 🏅 Role Grade — {role_label} /100",
+            f"### 🏅 Note de poste — {role_label} /100",
             language,
         )
         grade_winner = (
@@ -479,7 +474,7 @@ def compare_players(
             f"{grade_title}\n\n"
             f"| | {A_name} | {B_name} |\n"
             f"|---|---:|---:|\n"
-            f"| {_t('Score /80', 'Score /80', language)} | {score_A_str} | {score_B_str} |\n"
+            f"| {_t('Score /100', 'Score /100', language)} | {score_A_str} | {score_B_str} |\n"
             f"| {_t('Edge', 'Avantage', language)} | | **{grade_winner}** |\n"
         )
 

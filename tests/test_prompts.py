@@ -26,9 +26,12 @@ NARRATIVE_RULES = [
 ANSWER_RULES = [
     "[[Metric Name]]",
     "A token contains ONLY the metric name",                 # no values in tokens
-    "Every bullet MUST carry at least one metric citation",
+    "Never write the percentile value yourself",             # the token renders it
+    "Every backing point MUST carry at least one metric citation",
     "English identifiers",
     "NOT percentages or success rates",                       # percentile reading
+    "A light title: `### `",                                   # ### title format
+    "Scale with the question",                                 # flexible depth
 ]
 
 

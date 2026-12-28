@@ -1,8 +1,10 @@
 # tools/similar.py
 #
 # Finds players with the most similar statistical profile to a target player
-# within the same league pool. Similarity is measured via cosine distance on
-# percentile vectors (same metric scale used everywhere else in the pipeline).
+# within the same league pool. Similarity blends two signals on percentile
+# vectors (same metric scale used everywhere else in the pipeline):
+#   - shape  (Pearson correlation): which skills are strengths vs weaknesses
+#   - level  (mean absolute percentile gap): how close the quality tier is
 
 from __future__ import annotations
 from typing import List, Dict
@@ -43,26 +45,51 @@ def _resolve_similar_leagues(league_raw: str | None) -> tuple[list[int] | None, 
 # players produces 100th-percentile artefacts (goals.conceded = 0 → rank-best).
 GK_ONLY_METRICS = {"Goals Conceded per 90", "Save %", "Saves per 90"}
 
+# Canonical position groups: API-football returns full names ("Attacker")
+# from player.position but may return letter codes ("F") in games.position.
+# Both sides of the pool filter are normalized through this map so a format
+# mismatch can never silently empty the position-filtered pool.
+POSITION_GROUPS: dict[str, str] = {
+    "g": "Goalkeeper", "gk": "Goalkeeper", "goalkeeper": "Goalkeeper", "keeper": "Goalkeeper",
+    "d": "Defender", "df": "Defender", "defender": "Defender",
+    "m": "Midfielder", "mf": "Midfielder", "midfielder": "Midfielder",
+    "f": "Attacker", "fw": "Attacker", "attacker": "Attacker", "forward": "Attacker",
+}
+
+
+def _canonical_position(raw: str) -> str:
+    """Normalize any API position spelling to its canonical group."""
+    return POSITION_GROUPS.get((raw or "").strip().lower(), (raw or "").strip())
+
 
 # ------------------------------------------------------------------
 # Internals
 # ------------------------------------------------------------------
 
 def _profile_sim(a: pd.Series, b: pd.Series) -> float:
-    """Pearson correlation mapped to 0–100.
+    """Blend of profile shape and quality level, mapped to 0–100.
 
-    Cosine similarity on raw percentiles (all positive) only captures
-    magnitude ratio and ignores profile shape — players at opposite extremes
-    score nearly identical to truly similar players. Pearson correlation
-    centers both vectors first, so above-average vs below-average per metric
-    is what drives the score.
+    shape (50%): Pearson correlation centered per vector — do the two players
+    share the same above/below-average pattern per metric (role/style fit).
+    Pure shape is not enough: a 90th-percentile striker and a 55th-percentile
+    striker with the same relative shape would score a perfect 100.
+
+    level (50%): 1 − mean|percentile gap|/40 — how close the two players are
+    in absolute quality tier. Two random same-position players sit ~33
+    percentile points apart on average (→ ~0.17); true comps sit ~5–15 apart
+    (→ 0.6–0.9).
+
+    Flat profiles (zero variance, e.g. a star ranking 95th in everything)
+    make Pearson undefined; shape then falls back to the level term instead
+    of collapsing the similarity to 0.
     """
     if len(a) < 3:
         return 0.0
+    mad = float(np.mean(np.abs(a.values - b.values)))
+    level = max(0.0, 1.0 - mad / 40.0)
     r = float(a.corr(b))
-    if np.isnan(r):
-        return 0.0
-    return max(0.0, min(1.0, (r + 1) / 2.0)) * 100.0
+    shape = level if np.isnan(r) else max(0.0, (r + 1) / 2.0)
+    return (0.5 * shape + 0.5 * level) * 100.0
 
 
 def _name_overlap(pool_name: str, target_name: str) -> bool:
@@ -82,8 +109,8 @@ def _get_pool_position(p: dict) -> str:
     if pe:
         pos = (pe.get("games") or {}).get("position")
         if pos:
-            return pos
-    return (p.get("player") or {}).get("position", "")
+            return _canonical_position(pos)
+    return _canonical_position((p.get("player") or {}).get("position", ""))
 
 
 def _precompute_pool_arrays(
@@ -182,7 +209,7 @@ def _similar_players_core(
             p_obj, pm = result
             if position_filter:
                 pool_pos = _get_pool_position(p_obj)
-                if pool_pos and pool_pos != position_filter:
+                if pool_pos and pool_pos != _canonical_position(position_filter):
                     continue
             metrics.append(pm)
             entries.append((p_obj, pm))

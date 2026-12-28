@@ -16,6 +16,7 @@ import time
 
 from tools.analyze import analyze_player
 from tools.compare import compare_players
+from tools.grade import grade_players
 from tools.similar import similar_players
 from tools.discover import discover_players
 from tools.shortlist import shortlist
@@ -34,7 +35,7 @@ MAX_TOOL_CALLS = 4       # tool executions per query
 OBSERVATION_CHAR_CAP = 4000
 SEPARATOR = "\n\n---\n\n"
 
-_TOOL_ACTIONS = ("analyze", "compare", "similar", "discover", "shortlist", "trend")
+_TOOL_ACTIONS = ("analyze", "compare", "grade", "similar", "discover", "shortlist", "trend")
 
 # ------------------------------------------------------------------ #
 # LLM turn                                                             #
@@ -80,6 +81,7 @@ def _default_out_of_scope(language: str) -> str:
         return (
             "Je suis un assistant de **scouting football**. Je peux :\n\n"
             "- **Analyser** un joueur : _Analyser Kylian Mbappé_\n"
+            "- **Noter** un joueur : _Quelle note pour Saliba ?_ / _Note Saliba en tant que milieu défensif_\n"
             "- **Comparer** deux joueurs : _Comparer Bellingham et Pedri_\n"
             "- **Trouver des joueurs similaires** : _Qui joue comme Bellingham ?_\n"
             "- **Découvrir** des joueurs par critères : _Trouve les meilleurs jeunes milieux en Ligue 1_"
@@ -87,6 +89,7 @@ def _default_out_of_scope(language: str) -> str:
     return (
         "I'm a **football scouting assistant**. I can:\n\n"
         "- **Analyze** a single player: _Analyze Jude Bellingham_\n"
+        "- **Grade** a player: _What grade does Saliba get?_ / _Grade Saliba as a defensive midfielder_\n"
         "- **Compare** two players: _Compare Mbappe vs Yamal_\n"
         "- **Find similar players**: _Who plays like Bellingham?_\n"
         "- **Discover** players by criteria: _Find the best U21 left-backs in Ligue 1_"
@@ -145,6 +148,14 @@ def _run_tool(
             pipeline_log.log(f"[router] Tool: compare → {players[:2]}")
             return compare_players(
                 players[:2], language=language, skip_llm=skip_llm, user_query=user_query,
+            )
+        if action == "grade":
+            if not players:
+                return _no_player_msg(language)
+            role = args.get("role")
+            pipeline_log.log(f"[router] Tool: grade → {players[:1]} (role={role})")
+            return grade_players(
+                players[:1], language=language, role=role,
             )
         if action == "similar":
             if not players:
@@ -341,8 +352,21 @@ def _deliver(
     on top, the SELECTED tool outputs verbatim beneath.  `conversational`
     marks a final_answer with an empty selection — the answer layer replies
     with no sources.  When synthesis is skipped (fast preview) or fails,
-    the outputs (or the guidance default) stand alone."""
+    the outputs (or the guidance default) stand alone.
+
+    A LONE grade output skips synthesis entirely: the grade markdown is
+    the complete, deterministic, already-localized answer.  A narrative
+    would only paraphrase it, and the answer layer's citation grammar
+    ([[Metric Name]] → percentile pill) has no percentile table to bind
+    to in the grade output, so tokens degrade to stray text.  Multi-source
+    deliveries (e.g. grade + analyze) still synthesize — weaving sources
+    is the layer's job."""
     if (outputs or conversational) and not skip_llm:
+        if output_tools == ["grade"] and outputs:
+            pipeline_log.log(
+                "[router] Lone grade output — deterministic answer, no narrative",
+                level="success")
+            return _assemble_final(outputs, language, truncated=truncated), language
         t0 = time.perf_counter()
         answer = _synthesize_answer(user_query, outputs, language,
                                     output_tools=output_tools, on_delta=on_delta)

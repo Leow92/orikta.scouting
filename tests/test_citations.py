@@ -253,6 +253,26 @@ class TestCitationTokens:
         assert ")" not in out.replace("Duels", "")   # no stray paren
         assert "[[" not in out
 
+    def test_bare_duplicate_value_folded(self):
+        """Models write the pill's value WITHOUT the "p" suffix right after
+        the token ("[[Duels Won %]] at 7.7 is abysmal") — the pill already
+        renders the value, the bare duplicate must fold too."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens(
+            "His [[Duels Won %]] at 1.4 is abysmal.", rows)
+        assert "Duels Won % — 1.4p" in out
+        assert "at 1.4" not in out             # bare duplicate folded
+        assert "is abysmal" in out              # sentence tail preserved
+        assert "[[" not in out
+
+    def test_bare_value_different_number_kept(self):
+        """A bare number after a pill that is NOT the pill's value is real
+        content — never stripped."""
+        rows = metric_rows_from_tables(self.TABLE)
+        out = render_citation_tokens(
+            "His [[Goals per 90]] came with 42 goals total.", rows)
+        assert "42" in out
+
     def test_no_raw_brackets_even_without_rows(self):
         """Table parsing failure must never leak raw [[...]] to the user."""
         out = render_citation_tokens("His [[Goals per 90]] is [[96.5p]].", {})

@@ -304,6 +304,18 @@ def _coerce_max_age(value) -> Optional[int]:
     return age if 15 <= age <= 45 else None
 
 
+def _coerce_min_minutes(value) -> Optional[int]:
+    """Minimum-minutes criterion: None when absent/invalid.  Bounds keep a
+    mistyped value from emptying the pool (or accepting nonsense)."""
+    if value is None:
+        return None
+    try:
+        mins = int(value)
+    except (TypeError, ValueError):
+        return None
+    return mins if 0 <= mins <= 5000 else None
+
+
 def _coerce_top_n(value) -> int:
     try:
         n = int(value)
@@ -343,6 +355,7 @@ def _discover_core(
     club_filter: Optional[str] = None,
     club_canonical: Optional[str] = None,
     rank_by: Optional[str] = None,
+    min_minutes: Optional[int] = None,
 ) -> str:
     """Rank the pool and build the shortlist markdown. Called by discover_players."""
 
@@ -368,6 +381,8 @@ def _discover_core(
             continue
         pm = stats_entry_to_per90(pe)
         if pm.get("Minutes", 0) < MIN_POOL_MINUTES:
+            continue
+        if min_minutes is not None and pm.get("Minutes", 0) < min_minutes:
             continue
         if group_filter:
             pos = _get_pool_position(p)
@@ -514,6 +529,12 @@ def _discover_core(
             "_Aucune ligue spécifiée — défaut : Premier League._",
             language,
         ) + "\n"
+    if min_minutes is not None:
+        default_note += "\n" + _t(
+            f"_Minimum minutes played: {min_minutes}._",
+            f"_Minutes minimum jouées : {min_minutes}._",
+            language,
+        ) + "\n"
 
     if rank_by:
         metric_label = _t("Goals", "Buts", language) if rank_by == "goals" \
@@ -584,6 +605,7 @@ def discover_players(
         max_age      = _coerce_max_age(criteria.get("max_age"))
         top_n        = _coerce_top_n(criteria.get("top_n"))
         rank_by      = _resolve_rank_by(criteria.get("rank_by"))
+        min_minutes  = _coerce_min_minutes(criteria.get("min_minutes"))
 
         group_filter, role_hint, role_label = resolve_position(position_raw)
         league_id, league_name, league_defaulted = resolve_league(league_raw)
@@ -632,7 +654,7 @@ def discover_players(
                 pool, league_name, season,
                 group_filter=group_filter, role_hint=role_hint, role_label=role_label,
                 max_age=max_age, top_n=top_n, language=language,
-                league_defaulted=False, rank_by=rank_by,
+                league_defaulted=False, rank_by=rank_by, min_minutes=min_minutes,
             )
 
         if league_id is None:
@@ -663,7 +685,7 @@ def discover_players(
             max_age=max_age, top_n=top_n, language=language,
             league_defaulted=league_defaulted,
             club_filter=club_raw, club_canonical=club_canonical,
-            rank_by=rank_by,
+            rank_by=rank_by, min_minutes=min_minutes,
         )
 
     except Exception as e:

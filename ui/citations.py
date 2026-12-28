@@ -211,8 +211,10 @@ _dup_re_cache: dict[str, "re.Pattern[str]"] = {}
 def _dup_after_pill_re(pct: str) -> "re.Pattern[str]":
     """Matches a glue gap + the pill's own value, written out again in
     plain text right after the pill: "… — 96.5p is 96.5p" → strip the
-    duplicate.  Comparison words ("against", "vs") are NOT glue — a
-    value after them is a real comparison and is kept."""
+    duplicate.  The trailing "p" is optional — models also write the bare
+    number ("[[Duels Won %]] at 7.7 is abysmal") despite the prompt.
+    Comparison words ("against", "vs") are NOT glue — a value after them
+    is a real comparison and is kept."""
     val = _norm_value(pct)
     if val not in _dup_re_cache:
         # re.escape() escapes spaces as "\ " (special in VERBOSE mode) —
@@ -221,9 +223,12 @@ def _dup_after_pill_re(pct: str) -> "re.Pattern[str]":
             re.escape(w).replace(r"\ ", r"\s+")
             for w in sorted(_GLUE_WORDS, key=len, reverse=True)
         )
+        # bare-value form must not eat the start of a following word
+        # ("at 7.7 percent" keeps "percent"); the "p" form is unrestricted
         _dup_re_cache[val] = re.compile(
             r"[\s,—–:;,()]*(?:" + glue + r")?[\s,—–:;,()]*"
-            + re.escape(val).replace(r"\.", r"[.,]") + r"\s*p\b(?:\s*[)\]])?",
+            + re.escape(val).replace(r"\.", r"[.,]")
+            + r"(?:\s*p\b|(?!\w))(?:\s*[)\]])?",
             re.IGNORECASE,
         )
     return _dup_re_cache[val]

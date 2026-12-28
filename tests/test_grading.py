@@ -235,10 +235,23 @@ class TestComputeGrade:
         assert bd.final_score >= 0
         assert bd.role == "mf"
 
-    def test_final_score_between_0_and_80(self, minimal_scout_df):
-        # Score formula caps at raw * 0.8 where raw max is 100
+    def test_final_score_between_0_and_100(self, minimal_scout_df):
+        # Grade is out of 100: league-adjusted weighted percentile average
         bd = compute_grade(minimal_scout_df, role_hint="fw")
-        assert 0.0 <= bd.final_score <= 80.0
+        assert 0.0 <= bd.final_score <= 100.0
+
+    def test_perfect_percentiles_grade_100(self, minimal_scout_df):
+        perfect = minimal_scout_df.copy()
+        perfect["Percentile"] = 100.0
+        bd = compute_grade(perfect, role_hint="fw", league="Premier League")
+        assert bd.final_score == pytest.approx(100.0)
+
+    def test_league_tier_discount_applied(self, minimal_scout_df):
+        bd_top = compute_grade(minimal_scout_df, role_hint="mf", league="Premier League")
+        bd_weak = compute_grade(minimal_scout_df, role_hint="mf", league="Austrian Bundesliga")
+        assert bd_top.final_score > bd_weak.final_score
+        # Big-5 tier is 1.0 → no discount
+        assert bd_top.final_score == pytest.approx(bd_top.raw_score)
 
     def test_high_percentiles_beat_low(self, minimal_scout_df):
         low_df = minimal_scout_df.copy()
@@ -289,4 +302,4 @@ class TestComputeGradeWithPlaystyle:
     def test_all_presets_accepted(self, minimal_scout_df):
         for style in PLAY_STYLE_PRESETS:
             bd = compute_grade_with_playstyle(minimal_scout_df, role_hint="mf", play_style=style)
-            assert 0.0 <= bd.final_score <= 80.0
+            assert 0.0 <= bd.final_score <= 100.0

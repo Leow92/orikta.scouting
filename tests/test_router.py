@@ -223,6 +223,43 @@ class TestSingleToolDispatch:
 
 
 # ---------------------------------------------------------------------------
+# Grade delivery — a lone grade output IS the answer (no narrative)
+# ---------------------------------------------------------------------------
+
+class TestGradeDelivery:
+
+    def test_lone_grade_skips_narrative_synthesis(self):
+        """The grade markdown is deterministic and self-contained; the
+        narrative would only paraphrase it and its citation tokens have
+        no percentile table to bind to (they degrade to stray text)."""
+        grade_md = "### 🧮 Grade — X · MID\n\n**70.0/100 [B-]** — Starter"
+        with patch("agents.router.grade_players", return_value=grade_md), \
+             patch("agents.router._synthesize_answer") as synth:
+            response, _ = _route(
+                "What grade does X get?",
+                [_turn("grade", {"players": ["X"]}), _fa(["s1"])],
+            )
+        synth.assert_not_called()
+        assert grade_md in response
+
+    def test_grade_among_multiple_sources_still_synthesizes(self):
+        """Multi-source deliveries (grade + analyze) keep the answer
+        layer — weaving sources is its job."""
+        with patch("agents.router.grade_players", return_value="grade-out"), \
+             patch("agents.router.analyze_player", return_value="report"), \
+             patch("agents.router._synthesize_answer", return_value="woven answer") as synth:
+            response, _ = _route(
+                "Grade X and give me a full report on him",
+                [_turn("grade", {"players": ["X"]}),
+                 _analyze_turn("X"),
+                 _fa(["s1", "s2"])],
+            )
+        synth.assert_called_once()
+        assert response.startswith("woven answer")
+        assert "grade-out" in response and "report" in response
+
+
+# ---------------------------------------------------------------------------
 # Multi-step chaining — tool → observation → next tool → final_answer
 # ---------------------------------------------------------------------------
 

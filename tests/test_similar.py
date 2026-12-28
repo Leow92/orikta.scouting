@@ -15,6 +15,7 @@ from tools.similar import (
     _profile_sim,
     _name_overlap,
     _get_pool_position,
+    _canonical_position,
     _precompute_pool_arrays,
     _pct_from_arrays,
     _shared_strengths,
@@ -157,9 +158,25 @@ class TestProfileSim:
         s = pd.Series({"Goals": 80.0, "Tackles": 20.0})
         assert _profile_sim(s, s) == 0.0
 
-    def test_constant_series_returns_zero(self):
-        s = pd.Series({"Goals": 50.0, "Tackles": 50.0, "Shots": 50.0, "KP": 50.0})
-        assert _profile_sim(s, s) == 0.0
+    def test_flat_profile_self_similarity_is_100(self):
+        # A star ranking 95th in everything has zero variance → Pearson is
+        # undefined. The level term must carry the score instead of
+        # collapsing the similarity to 0 (the old Pearson-only behaviour).
+        s = pd.Series({"Goals": 95.0, "Tackles": 95.0, "Shots": 95.0, "KP": 95.0})
+        assert _profile_sim(s, s) == pytest.approx(100.0)
+
+    def test_flat_profiles_at_different_levels_score_low(self):
+        elite = pd.Series({"Goals": 95.0, "Tackles": 95.0, "Shots": 95.0, "KP": 95.0})
+        average = pd.Series({"Goals": 50.0, "Tackles": 50.0, "Shots": 50.0, "KP": 50.0})
+        assert _profile_sim(elite, average) < 20.0
+
+    def test_same_shape_different_level_ranks_below_same_level(self):
+        # Shape-only similarity would score both pairs 100; the level term
+        # must separate a true comp from a lower-tier lookalike.
+        target = pd.Series({"Goals": 90.0, "Shots": 85.0, "Tackles": 20.0, "KP": 30.0})
+        same_level = pd.Series({"Goals": 87.0, "Shots": 82.0, "Tackles": 23.0, "KP": 33.0})
+        lower_level = pd.Series({"Goals": 65.0, "Shots": 60.0, "Tackles": 45.0, "KP": 55.0})
+        assert _profile_sim(target, same_level) > _profile_sim(target, lower_level)
 
     def test_output_bounded_0_to_100(self):
         a = pd.Series({"x": 10.0, "y": 80.0, "z": 50.0, "w": 30.0})
@@ -236,6 +253,25 @@ class TestGetPoolPosition:
 
     def test_goalkeeper_position_extracted(self):
         assert _get_pool_position(GK_A) == "Goalkeeper"
+
+    def test_letter_codes_canonicalized(self):
+        # games.position may come back as letter codes — the filter must
+        # normalize them so the position-matched pool never silently empties.
+        entry = {
+            "player": {"position": None},
+            "statistics": [{"games": {"minutes": 2700, "position": "F"},
+                            "league": {"id": 61}, "goals": {}, "shots": {},
+                            "passes": {}, "tackles": {}, "duels": {},
+                            "dribbles": {}, "fouls": {}}],
+        }
+        assert _get_pool_position(entry) == "Attacker"
+
+    def test_canonical_position_map(self):
+        assert _canonical_position("M") == "Midfielder"
+        assert _canonical_position("D") == "Defender"
+        assert _canonical_position("G") == "Goalkeeper"
+        assert _canonical_position("Attacker") == "Attacker"
+        assert _canonical_position("") == ""
 
 
 # ===========================================================================
