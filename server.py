@@ -39,6 +39,7 @@ from ui.citations import (                                # noqa: E402
 )
 from ui.status import thinking_line                       # noqa: E402
 from utils.rewriter import rewrite_followup               # noqa: E402
+from agents import gates                                  # noqa: E402
 import utils.chat_store as chat_store                     # noqa: E402
 import utils.pipeline_log as pipeline_log                 # noqa: E402
 from utils.pipeline_log import LogEntry                   # noqa: E402
@@ -329,12 +330,45 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                 conv_id = chat_store.create_conversation(message)
             chat_store.add_message(conv_id, "user", message)
             try:
-                # follow-ups: resolve references into a standalone question
-                query = rewrite_followup(message, body.history)
+                # ---- follow-ups: resolve references into a standalone question ----
+                # gate: a standalone follow-up skips the rewriter LLM call
+                query = message
+                if body.history:
+                    rw = gates.check_rewrite(message)
+                    if rw.fires:
+                        pipeline_log.log(
+                            f"[gates] rewrite_skip FIRED (score={rw.score:.3f}) — "
+                            "standalone follow-up, rewriter skipped", level="success")
+                    else:
+                        query = rewrite_followup(message, body.history)
                 rewritten = None
                 if query != message:
                     rewritten = query
                     pipeline_log.log(f"[rewriter] Standalone: {query}", level="success")
+
+                # ---- pre-pipeline gate: out-of-scope (cfar-calibrated) ----
+                # Runs on the RESOLVED query: raw follow-up fragments are
+                # ambiguous as standalone text, after rewriting they are not.
+                scope = gates.check_scope(query)
+                if scope.fires:
+                    pipeline_log.log(
+                        f"[gates] out_of_scope FIRED (score={scope.score:.3f}) — "
+                        "blocking before the pipeline", level="success")
+                    t0 = time.time()
+                    response_md = gates.blocked_message(query)
+                    payload = _render_payload(
+                        response_md, pipeline_log.get_logs(),
+                        time.time() - t0, "full", rewritten,
+                    )
+                    chat_store.add_message(
+                        conv_id, "assistant", response_md,
+                        elapsed=payload["elapsed"], mode=payload["mode"],
+                        logs=payload["logs"],
+                    )
+                    payload["type"] = "result"
+                    payload["conversation_id"] = conv_id
+                    q.put(("result", payload))
+                    return
                 t0 = time.time()
                 response_md, _lang = route_query(
                     query, skip_llm=body.fast_preview,
