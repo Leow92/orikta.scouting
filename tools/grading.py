@@ -16,7 +16,7 @@ LEAGUE_TIERS: Dict[str, float] = {
     "premier league": 1.00, "la liga": 1.00, "bundesliga": 1.00,
     "serie a": 0.98, "ligue 1": 0.95,
     # Second tier
-    "er_divisie": 0.90, "primeira liga": 0.88, "belgian pro league": 0.85,
+    "eredivisie": 0.90, "primeira liga": 0.88, "belgian pro league": 0.85,
     "scottish premiership": 0.82, "turkish super lig": 0.80,
     # Third tier
     "austrian bundesliga": 0.75, "swiss super league": 0.75,
@@ -382,13 +382,22 @@ def _confidence_factor(minutes: int, min_threshold: int = 500) -> float:
 
 
 def _get_league_tier(league: str) -> float:
-    """Get league tier multiplier (0-1)."""
+    """Get league tier multiplier (0-1).
+
+    Exact match first, then longest-key-first substring matching so
+    specific names are not shadowed by shorter ones ("austrian bundesliga"
+    must not inherit the 1.00 of "bundesliga").
+    """
     if not league:
         return 1.0
     league_lower = league.lower().strip()
-    for key, value in LEAGUE_TIERS.items():
+    if league_lower in LEAGUE_TIERS:
+        return LEAGUE_TIERS[league_lower]
+    for key in sorted(LEAGUE_TIERS, key=len, reverse=True):
+        if key == "other":
+            continue
         if key in league_lower:
-            return value
+            return LEAGUE_TIERS[key]
     return LEAGUE_TIERS.get("other", 0.75)
 
 
@@ -580,7 +589,7 @@ REFERENCE_PLAYERS = {
     },
     "df:cb": {
         "name": "Virgil van Dijk",
-        "expected_grade": (83, 89),
+        "expected_grade": (83, 90),
         "metrics": {
             "Goals per 90": 10, "Assists per 90": 15, "G+A per 90": 12,
             "Shots per 90": 10, "Shot Accuracy %": 50, "Key Passes per 90": 60,
@@ -602,7 +611,7 @@ REFERENCE_PLAYERS = {
     },
     "gk": {
         "name": "Alisson Becker",
-        "expected_grade": (85, 92),
+        "expected_grade": (85, 93),
         "metrics": {
             "Save %": 95,
             "Goals Conceded per 90": 5,  # Inverted - lower is better
@@ -836,10 +845,15 @@ def _score_from_weight_map(
         raw, minutes, league, age, base_role, config
     )
     
-    # Scale to /80: 100th-percentile average → 80, elite (~90th avg) → ~72-78.
-    # Confidence is kept in the breakdown for reference but does not reduce the
-    # displayed grade — a small sample should show its actual per-90 level.
-    final = max(0.0, min(80.0, raw * 0.8))
+    # Grade is out of 100: a 100th-percentile average in the role-weighted
+    # metrics → 100. The league-tier discount is applied so grades are
+    # comparable across competitions (a 90th-percentile player in a weaker
+    # league is not a 90 in the Premier League); for Big-5 leagues the
+    # effect is ≤1%. Age and confidence are kept in the breakdown as
+    # context but do not bend the score: age describes potential, not
+    # current ability, and a small sample should show its actual per-90
+    # level rather than a shrunk one.
+    final = max(0.0, min(100.0, league_adj))
 
     return GradeBreakdown(
         role=role_label,
@@ -1083,29 +1097,24 @@ def compute_multi_grade(
     total_weight = sum(pillar_weights.values())
     overall_pillar_score = weighted_pillar_sum / total_weight if total_weight > 0 else 0.0
     
-    # Also compute traditional weighted score
+    # Also compute traditional weighted score — same /100 scale as
+    # compute_grade (league-adjusted, confidence kept as context) so the
+    # two grading paths can be compared directly.
     role_label_final, W = _build_role_weights(role_hint, weights, config)
     traditional_bd = _score_from_weight_map(
         scout_df, W, role_label_final,
         minutes=minutes, league=league, age=age, config=config
     )
     
-    # Combine scores: use traditional as base, adjust with pillars
-    base_score = traditional_bd.raw_score
-    
-    # Adjust confidence
     confidence = traditional_bd.confidence
-    
-    # Apply context adjustments
-    league_adj, age_adj, _ = _adjust_percentile_for_context(
-        base_score, minutes, league, age, base_role, config
-    )
+    league_adj = traditional_bd.league_adjusted_score
+    age_adj = traditional_bd.age_adjusted_score
     
     # Final scores
-    final_overall = max(0.0, min(100.0, base_score * confidence))
+    final_overall = traditional_bd.final_score
     
-    # Individual pillar scores adjusted by confidence
-    final_pillars = {k: max(0.0, min(100.0, v * confidence)) for k, v in pillar_scores.items()}
+    # Pillar scores are descriptive percentiles — no confidence shrinkage
+    final_pillars = {k: max(0.0, min(100.0, v)) for k, v in pillar_scores.items()}
     
     return MultiGrade(
         overall=final_overall,
@@ -1163,21 +1172,24 @@ def rationale_from_breakdown(bd: GradeBreakdown, language: str = "English") -> s
     
     context_str = " | ".join(context_notes) if context_notes else ""
     
+    context_block = f"{context_str}\n\n" if context_str else ""
     if (language or "").lower().startswith("fr"):
         return (
             f"Note déterministe: **{bd.final_score:.1f}/100** (rôle: {role_disp}).\n"
-            f"{context_str}\n\n" if context_str else "\n"
+            f"{context_block}"
             f"Principaux moteurs: {drivers}.\n\n"
             f"Points à améliorer/absents: {missing}.\n\n"
-            f"Pondérations: poste général ⊕ poste spécifique; métriques « négatives » inversées."
+            f"Pondérations: poste général ⊕ poste spécifique; métriques « négatives » inversées; "
+            f"ajustement du niveau du championnat appliqué."
         )
     else:
         return (
             f"Deterministic grade: **{bd.final_score:.1f}/100** (role: {role_disp}).\n"
-            f"{context_str}\n\n" if context_str else "\n"
+            f"{context_block}"
             f"Top drivers: {drivers}.\n\n"
             f"Key missing/low-weighted signals: {missing}.\n\n"
-            f"Weights blend base and subrole; negative metrics are inverted."
+            f"Weights blend base and subrole; negative metrics are inverted; "
+            f"league-tier adjustment applied."
         )
 
 
@@ -1209,19 +1221,23 @@ def rationale_from_multi_grade(mg: MultiGrade, language: str = "English") -> str
     # Letter grade
     letter = percentile_to_letter(mg.overall)
     
+    context_block = f"Context: {context_str}\n\n" if context_str else ""
     if (language or "").lower().startswith("fr"):
+        context_block = f"Contexte: {context_str}\n\n" if context_str else ""
         return (
             f"Note multi-dimensionnelle: **{mg.overall:.1f}/100 [{letter}]** (rôle: {role_disp}).\n"
-            f"Contexte: {context_str}\n\n" if context_str else "\n"
+            f"{context_block}"
             f"Piliers: {pillar_str}\n\n"
-            f"Note globale pondérée par les minutes et le contexte."
+            f"Note globale sur 100, ajustée du niveau du championnat; la confiance "
+            f"({mg.confidence:.0%}) est indicative et ne réduit pas la note."
         )
     else:
         return (
             f"Multi-dimensional grade: **{mg.overall:.1f}/100 [{letter}]** (role: {role_disp}).\n"
-            f"Context: {context_str}\n\n" if context_str else "\n"
+            f"{context_block}"
             f"Pillars: {pillar_str}\n\n"
-            f"Overall score weighted by minutes and context adjustments."
+            f"Overall score out of 100 with league-tier adjustment; confidence "
+            f"({mg.confidence:.0%}) is informational and does not reduce the grade."
         )
 
 

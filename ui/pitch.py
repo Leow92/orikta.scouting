@@ -132,7 +132,7 @@ def create_pitch_figure(
 
         hover_line = (
             f"<b>{slot.label}</b> — {name or '(empty)'}<br>"
-            f"Grade: <b>{grade_str}/80</b><br>"
+            f"Grade: <b>{grade_str}/100</b><br>"
             f"Role: {slot.role}"
         )
         if error:

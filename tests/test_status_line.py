@@ -80,9 +80,7 @@ class TestThinkingLine:
 
     def test_finish_phase(self):
         assert "assembling the answer" in thinking_line(
-            _logs("[router] finish=true — returning analyze output"))
-        assert "assembling the answer" in thinking_line(
-            _logs("[router] Final answer assembled (1 tool output(s))"))
+            _logs("[router] final_answer — sources ['s1']"))
 
     def test_unknown_logs_fall_back(self):
         assert thinking_line(_logs("[something] unrelated message")) == \

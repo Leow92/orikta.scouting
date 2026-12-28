@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from tools.discover import (
+    _coerce_min_minutes,
     LEAGUE_ALIASES,
     resolve_position,
     resolve_league,
@@ -406,6 +407,14 @@ class TestCoercion:
         assert _coerce_top_n(0) == 1         # clamped
         assert _coerce_top_n("x") == 5
 
+    def test_min_minutes(self):
+        assert _coerce_min_minutes(None) is None
+        assert _coerce_min_minutes("800") == 800
+        assert _coerce_min_minutes(800) == 800
+        assert _coerce_min_minutes("not a number") is None
+        assert _coerce_min_minutes(-5) is None   # negative
+        assert _coerce_min_minutes(9000) is None  # implausible
+
 
 # ---------------------------------------------------------------------------
 # Core pipeline — filtering & ranking
@@ -448,6 +457,25 @@ class TestDiscoverCore:
             max_age=None, top_n=10,
         )
         assert "Fringe Player" not in md    # 200 min < MIN_POOL_MINUTES
+
+    def test_min_minutes_filter(self):
+        # 1500-minute floor: Young CM (1400) drops out, Playmaker (2700) stays
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter="Midfielder", role_hint="mf:cm", role_label="CM (No.8)",
+            max_age=None, top_n=10, min_minutes=1500,
+        )
+        assert "Young CM" not in md
+        assert "Playmaker" in md
+        assert "Minimum minutes played: 1500" in md
+
+    def test_min_minutes_note_absent_without_criterion(self):
+        md = _discover_core(
+            _pool(), "Premier League", 2024,
+            group_filter="Midfielder", role_hint="mf:cm", role_label="CM (No.8)",
+            max_age=None, top_n=10,
+        )
+        assert "Minimum minutes played" not in md
 
     def test_striker_ranking_elite_first(self):
         md = _discover_core(

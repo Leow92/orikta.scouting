@@ -142,6 +142,120 @@
     }
   },
   {
+    "id": "discover-min-minutes-cb",
+    "query": "Who has the best grade as central defender in Ligue 1 with minimum 800 minutes?",
+    "expect": {
+      "actions": [
+        "discover"
+      ],
+      "language": "en",
+      "visible": [
+        "discover"
+      ],
+      "calls": {
+        "discover": {
+          "criteria": {
+            "league": "Ligue 1",
+            "position_contains": "back",
+            "min_minutes": 800
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "grade-basic",
+    "query": "What grade does Saliba get?",
+    "expect": {
+      "actions": [
+        "grade"
+      ],
+      "language": "en",
+      "visible": [
+        "grade"
+      ],
+      "calls": {
+        "grade": {
+          "players": [
+            "Saliba"
+          ],
+          "role": null
+        }
+      }
+    }
+  },
+  {
+    "id": "grade-role-override",
+    "query": "How would Tchouaméni grade as a defensive midfielder?",
+    "expect": {
+      "actions": [
+        "grade"
+      ],
+      "language": "en",
+      "visible": [
+        "grade"
+      ],
+      "calls": {
+        "grade": {
+          "players": [
+            "Tchouaméni"
+          ],
+          "role": "defensive midfielder"
+        }
+      }
+    }
+  },
+  {
+    "id": "grade-french",
+    "query": "Quelle note pour Rayan Cherki sur 100 ?",
+    "expect": {
+      "actions": [
+        "grade"
+      ],
+      "language": "fr",
+      "visible": [
+        "grade"
+      ],
+      "calls": {
+        "grade": {
+          "players": [
+            "Rayan Cherki"
+          ],
+          "role": null
+        }
+      }
+    }
+  },
+  {
+    "id": "grade-chain-discover",
+    "query": "Grade the best U21 left-back in Ligue 1",
+    "expect": {
+      "actions": [
+        "discover",
+        "grade"
+      ],
+      "language": "en",
+      "visible": [
+        "grade"
+      ],
+      "calls": {
+        "discover": {
+          "criteria": {
+            "league": "Ligue 1",
+            "max_age": 21,
+            "position_contains": "back"
+          }
+        },
+        "grade": {
+          "players": [
+            "R. Duval"
+          ],
+          "role": null
+        }
+      }
+    }
+  },
+  {
     "id": "discover-u21-leftbacks",
     "query": "Find the best U21 left-backs in Ligue 1",
     "expect": {

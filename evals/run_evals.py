@@ -44,6 +44,15 @@ STUB_OUTPUTS = {
         "### 🆚 Head-to-Head\n\nR. Duval vs the other player.\n\n"
         "<!--STUB_OUTPUT_COMPARE-->"
     ),
+    "grade": (
+        "### 🧮 Grade — R. Duval · ST/CF\n\n"
+        "**84.2/100 [A-]** — Starter\n\n"
+        "_2 400 mins · Ligue 1 (95%) · confidence 84%_\n\n"
+        "| Position | Score/100 | Top drivers |\n|---|---:|---|\n"
+        "| **ST/CF** | **84.2** | Goals per 90 (w=0.26), Shot Accuracy % (w=0.16) |\n"
+        "| Winger | 78.9 | Dribble Success % (w=0.20) |\n\n"
+        "<!--STUB_OUTPUT_GRADE-->"
+    ),
     "similar": (
         "### 🔍 Similar Players\n\n"
         "| # | Player | Club | Similarity |\n|---|---|---|---|\n"
@@ -94,6 +103,7 @@ def _shortlist_stub_output(op: str, players: list) -> str:
 MARKERS = {
     "analyze": "<!--STUB_OUTPUT_ANALYZE-->",
     "compare": "<!--STUB_OUTPUT_COMPARE-->",
+    "grade": "<!--STUB_OUTPUT_GRADE-->",
     "similar": "<!--STUB_OUTPUT_SIMILAR-->",
     "discover": "<!--STUB_OUTPUT_DISCOVER-->",
     "shortlist": "<!--STUB_OUTPUT_SHORTLIST-->",
@@ -157,10 +167,26 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
         if actual != exp_lang:
             failures.append(f"language: expected {exp_lang}, got {actual}")
 
-    # 3. visible outputs (finish/final semantics)
-    for marker_action in expect.get("visible", []):
-        if MARKERS[marker_action] not in response:
-            failures.append(f"output of {marker_action} missing from final answer")
+    # 3. visible outputs — final_answer selection semantics: the expected
+    #    markers must be present IN ORDER, and no other marker may leak
+    #    into the deliverable (an unselected output staying visible is a
+    #    protocol violation, not a style issue)
+    exp_visible = expect.get("visible")
+    if exp_visible is not None:
+        found = sorted(
+            (response.find(m), a) for a, m in MARKERS.items() if m in response
+        )
+        actual_order = [a for _, a in found]
+        missing = [a for a in exp_visible if MARKERS[a] not in response]
+        unexpected = [a for a in actual_order if a not in exp_visible]
+        if missing:
+            failures.append(f"output missing from final answer: {missing}")
+        if unexpected:
+            failures.append(f"unexpected outputs in final answer: {unexpected}")
+        if not missing and not unexpected and actual_order != exp_visible:
+            failures.append(
+                f"visible outputs out of order: expected {exp_visible}, "
+                f"got {actual_order}")
 
     # 4. no tool calls for guardrail cases
     if expect.get("no_tools") and calls:
@@ -198,6 +224,17 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
                 failures.append(
                     f"{action} league: expected {spec['league']!r} ({want_ids}), "
                     f"got {call['kwargs'].get('league')!r} ({got_ids})")
+
+        # role override (grade tool): intent-matched through the role
+        # normalizer — "dm", "defensive midfielder" all mean ("mf", "dm")
+        if "role" in spec:
+            from tools.grading import _normalize_role
+            got_role = call["kwargs"].get("role")
+            want_role = spec["role"]
+            if _normalize_role(str(got_role or "")) != _normalize_role(str(want_role or "")):
+                failures.append(
+                    f"{action} role: expected {want_role!r}, "
+                    f"got {got_role!r}")
 
         if "operation" in spec:
             got_op = call["args"][0] if call["args"] else call["kwargs"].get("operation")
@@ -247,6 +284,7 @@ def run(filter_str: str | None = None) -> int:
             with patch("agents.router._synthesize_answer", return_value=""), \
                  patch("agents.router.analyze_player", side_effect=stubber("analyze")), \
                  patch("agents.router.compare_players", side_effect=stubber("compare")), \
+                 patch("agents.router.grade_players", side_effect=stubber("grade")), \
                  patch("agents.router.similar_players", side_effect=stubber("similar")), \
                 patch("agents.router.discover_players", side_effect=stubber("discover")), \
                 patch("agents.router.shortlist", side_effect=stubber("shortlist")), \

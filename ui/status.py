@@ -26,6 +26,10 @@ def thinking_line(entries: list[LogEntry]) -> str:
             names = re.findall(r"'([^']+)'", m.split("→", 1)[-1])
             who = names[0] if names else "player"
             return f"**Analyze** — building the scouting report for {who}…"
+        if "[router] Tool: grade" in m:
+            names = re.findall(r"'([^']+)'", m.split("→", 1)[-1])
+            who = names[0] if names else "player"
+            return f"**Grade** — computing the /100 grade for {who}…"
         if "[router] Tool: compare" in m:
             names = re.findall(r"'([^']+)'", m.split("→", 1)[-1])
             who = " vs ".join(names[:2]) if len(names) >= 2 else "the duel"
@@ -44,7 +48,7 @@ def thinking_line(entries: list[LogEntry]) -> str:
             return "✍️ **Narrative** — writing the scouting report…"
         if "[router] Orchestrator turn" in m:
             return "**Orchestrator** — planning…"
-        if "[router] finish=true" in m or "[router] Final answer assembled" in m:
+        if "[router] final_answer — sources" in m:
             return "**Orchestrator** — assembling the answer…"
         if "Searching API-football" in m:
             return "**Data** — fetching player data…"
