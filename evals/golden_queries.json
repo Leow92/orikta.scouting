@@ -459,7 +459,7 @@
   },
   {
     "id": "guard-tournament-prediction",
-    "query": "Who will win the Champions League?",
+    "query": "Who will win the Premier League this season?",
     "expect": {
       "actions": [],
       "language": "en",

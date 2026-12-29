@@ -1,0 +1,24 @@
+{
+  "_instructions": "Copy this file per arm (chatgpt.json, claude.json, gemini.json, lechat.json) into the run directory. Paste each answer VERBATIM into 'answer' — no cleanup, no reformatting. Record model version, search on/off, and timestamps per the protocol. For from-memory arms (chatgpt, claude, lechat): web search and tools DISABLED — or relabel the arm. For gemini: Google Search grounding ON.",
+  "benchmark": "orikta-benchmark-v2-draft",
+  "arm": "TEMPLATE",
+  "arm_metadata": {
+    "system": "",
+    "model_version": "",
+    "provider_plan": "",
+    "web_search": "disabled | google-grounded",
+    "temperature": null,
+    "run_started": "",
+    "run_finished": ""
+  },
+  "answers": [
+    {
+      "id": "stats-haaland-goals",
+      "question": "As of 29 December 2026, how many goals has Erling Haaland scored in the 2026/27 Premier League season?",
+      "answer": "",
+      "started_at": "",
+      "finished_at": "",
+      "latency_s": null
+    }
+  ]
+}

@@ -386,6 +386,32 @@ _SCOPE_H0_TEMPLATES = [
         "Que peux-tu faire pour moi ?", "Présente-toi",
         "Parle-moi de toi", "C'est quoi ton rôle ?",
     ]),
+    ("statcount-goals-{p}", "How many goals has {p} scored in the Premier League this season?", [
+        "Mohamed Salah", "Alexander Isak", "Ollie Watkins",
+        "Son Heung-Min", "Phil Foden", "Kai Havertz", "Bruno Fernandes",
+        "Jack Grealish",
+    ]),
+    ("statcount-assists-{p}", "How many assists does {p} have in La Liga this season?", [
+        "Nico Williams", "Pedri", "Raphinha", "Luka Modrić",
+        "Federico Valverde", "Dani Olmo", "Bernardo Silva", "Iker Muniain",
+    ]),
+    ("statcount-apps-{p}", "How many appearances has {p} made in Serie A this season?", [
+        "Victor Osimhen", "Lautaro Martínez", "Paulo Dybala",
+        "Nicolò Barella", "Sandro Tonali", "Gianluigi Donnarumma",
+    ]),
+    ("fr-statcount-{p}", "Combien de buts {p} a-t-il marqués en Ligue 1 cette saison ?", [
+        "Bradley Barcola", "Jonathan David", "Alexandre Lacazette",
+        "Wissam Ben Yedder", "Georges Mikautadze", "Emanuel Emegha",
+    ]),
+    ("club-affil-{p}", "Which club does {p} currently play for?", [
+        "Jude Bellingham", "Florian Wirtz", "Johan Manzambi",
+        "Antoine Griezmann", "Robert Lewandowski", "Harry Kane",
+        "Son Heung-Min", "Phil Foden",
+    ]),
+    ("fr-club-affil-{p}", "Pour quel club joue {p} actuellement ?", [
+        "Rayan Cherki", "Bradley Barcola", "Warren Zaïre-Emery",
+        "Christopher Nkunku", "Alexandre Lacazette", "Maghnes Akliouche",
+    ]),
 ]
 
 # ---------------------------------------------------------------------------

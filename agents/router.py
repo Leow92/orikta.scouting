@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from datetime import datetime, timezone
 
 from tools.analyze import analyze_player
 from tools.compare import compare_players
@@ -22,7 +23,7 @@ from tools.discover import discover_players
 from tools.shortlist import shortlist
 from tools.trend import trend_players
 from prompts.render import render
-from utils.api_football import _normalize_name
+from utils.api_football import _normalize_name, current_season
 from utils.llm_client import (llm_route, llm_chat, llm_chat_stream,
                               ACTIVE_ROUTER_MODEL, LLM_PROVIDER)
 from utils.traces import Trace
@@ -280,6 +281,16 @@ def _assemble_final(outputs: list[str], language: str,
     return SEPARATOR.join(parts) if len(parts) > 1 else parts[0]
 
 
+def _today_context() -> str:
+    """Per-request date context. Lets the router resolve 'this season'
+    phrasing and lets the answer layer date-stamp freshness statements
+    ('as of today'). Server-controlled — never user-injectable."""
+    today = datetime.now(timezone.utc).strftime("%d %B %Y")
+    season = current_season()
+    return (f"\n\nToday's date: {today}. "
+            f"The current European season is {season}/{(season + 1) % 100:02d}.")
+
+
 # ------------------------------------------------------------------ #
 # Answer layer — always answer the initial question                    #
 # ------------------------------------------------------------------ #
@@ -313,7 +324,8 @@ def _synthesize_answer(
             level="warning",
         )
         context = context[:12000] + "\n…(truncated)"
-    prompt = render("answer_v0.3.j2", user_query=user_query, sources=context)
+    prompt = render("answer_v0.3.j2", user_query=user_query, sources=context) \
+        + _today_context()
     answer = ""
     try:
         pipeline_log.log("[router] Synthesizing answer (narrative LLM)…")
@@ -413,7 +425,7 @@ def route_query(user_query: str, skip_llm: bool = False,
     trace = Trace(user_query, meta={"router_model": ACTIVE_ROUTER_MODEL,
                                     "provider": LLM_PROVIDER, "skip_llm": skip_llm})
     messages: list[dict] = [
-        {"role": "system", "content": _ROUTER_SYSTEM},
+        {"role": "system", "content": _ROUTER_SYSTEM + _today_context()},
         {"role": "user",   "content": user_query},
     ]
     outputs: list[str] = []

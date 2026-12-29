@@ -105,6 +105,38 @@ def record_query(query: str, gates_fired: str = "", exit_reason: str = "done",
 
 
 # ------------------------------------------------------------------ #
+# Public aggregates for the /about page                               #
+# ------------------------------------------------------------------ #
+
+def public_stats() -> dict:
+    """All-time, non-sensitive aggregates for the public about page:
+    query count, average latency, days in production. No user data, no
+    query texts, no token counts. Never raises."""
+    try:
+        with _conn() as conn:
+            _init(conn)
+            row = conn.execute(
+                "SELECT COUNT(*) n, AVG(total_latency_ms) lat,"
+                " MIN(ts) first FROM queries").fetchone()
+            first = row["first"]
+            days_up = 1
+            if first:
+                try:
+                    d0 = datetime.fromisoformat(first)
+                    days_up = max(1, (datetime.now(timezone.utc) - d0).days + 1)
+                except ValueError:
+                    pass
+            return {
+                "queries_served": row["n"] or 0,
+                "avg_latency_ms": round(row["lat"] or 0, 1),
+                "days_in_production": days_up,
+            }
+    except Exception:
+        return {"queries_served": 0, "avg_latency_ms": 0.0,
+                "days_in_production": 0}
+
+
+# ------------------------------------------------------------------ #
 # Aggregates for the admin dashboard                                  #
 # ------------------------------------------------------------------ #
 

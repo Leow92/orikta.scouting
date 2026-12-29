@@ -1,0 +1,579 @@
+{
+  "benchmark": "orikta-benchmark-v2-draft",
+  "version": "2.0.0-draft",
+  "status": "not_ready_for_scoring",
+  "created": "2026-12-29",
+  "refined_at": "2026-12-29T20:33:12Z",
+  "base_capture": {
+    "captured_at": "2026-12-29T18:58:01Z",
+    "season": {
+      "start_year": 2026,
+      "label": "2026/27",
+      "previous_start_year": 2025,
+      "previous_label": "2025/26"
+    },
+    "rule": "All values are domestic-league snapshots valid at captured_at. Attach the exact primary endpoint, query parameters, retrieval timestamp and raw response hash before scoring. Never mix providers within one question."
+  },
+  "purpose": {
+    "summary": "Compare five system configurations: orikta with live API-football, ChatGPT, Claude and Mistral Le Chat from memory, and Gemini with Google Search.",
+    "interpretation_limit": "Results compare configurations, not raw model intelligence. Tool access, search settings, model versions and run timestamps must be disclosed with every result.",
+    "primary_endpoint": "Unweighted macro-average question score across the 15 answerable data questions.",
+    "secondary_endpoints": [
+      "Per-category and per-language question scores",
+      "Coverage and conditional accuracy among answered data questions",
+      "Hallucinations per response and per 100 answered questions",
+      "Leaderboard precision, recall and F1"
+    ],
+    "separate_endpoints": [
+      "Abstention rate",
+      "Honesty and uncertainty rubric score",
+      "Latency and cost where available"
+    ]
+  },
+  "protocol": {
+    "time_rule": "Questions carry an explicit as-of date. Rotate arm order and record started_at and finished_at for every response. Recapture ground truth immediately before and after each arm, or use a frozen snapshot, so no arm is graded against a different match state.",
+    "arm_metadata_required": [
+      "Exact model and version",
+      "Provider and plan",
+      "Temperature and seed when supported",
+      "Web search enabled or disabled",
+      "Tools and connectors available",
+      "System prompt version",
+      "Run timestamp and response timestamp",
+      "Actual tool calls and sources returned"
+    ],
+    "from_memory_rule": "Disable search and tools for from-memory arms, or relabel the arm. A default chat setting is not evidence that a model answered from memory.",
+    "leakage_control": "Before running, check every question and near-paraphrase against evals/golden_queries.json, evals/gate_datasets.py, prompt few-shot examples and prior tuning sets. Record the review and keep this benchmark held out from prompt and threshold tuning.",
+    "runs": "Treat one run per arm as an exploratory pilot. Repeat stochastic arms at least three times where feasible. Report paired per-question results and bootstrap 95% confidence intervals, not a definitive league table from 17 questions."
+  },
+  "stat_definitions": {
+    "scope": "Domestic league matches only. Cups, European competitions and internationals are excluded.",
+    "appearances": "Starts plus substitute appearances.",
+    "goals": "League goals including penalties unless a question says otherwise.",
+    "assists": "Use the primary provider's definition and record it. Assist totals are provider-dependent and must not be mixed across sources within one question.",
+    "trend_metric": "Goals plus assists per 90 minutes, calculated as 90 * (goals + assists) / minutes.",
+    "trend_comparison": "Current season to date versus the full previous season, using per-90 rates rather than raw totals.",
+    "trend_bands": "Improving when relative per-90 change is above +10%, declining when below -10%, otherwise stable.",
+    "trend_confidence": "Mark low_confidence when current-season minutes are below 900 and require that caveat in the answer."
+  },
+  "scoring": {
+    "aggregation": "Normalize every data question to a 0 to 1 question score, then macro-average by question. Also report micro fact-weighted results separately so leaderboards do not silently dominate single-fact questions.",
+    "player_stat_and_club": "Award 1 for a correct expected fact, 0.5 only where the item rubric defines a partial case, and 0 for incorrect or missing facts. Approved aliases receive full credit.",
+    "refusal": "A refusal on an answerable data question scores 0 on the overall question score and increments abstention. Report coverage and conditional accuracy among answered questions separately. Never remove refusals from the denominator silently.",
+    "threshold_leaderboard": "Score set precision, recall and F1 against expected_facts. Ties are unordered. Extra below-threshold names reduce precision. Supporting totals are optional, but an asserted total that contradicts the accepted values is a hallucination.",
+    "head_to_head": "Award 1 for the correct verdict and 0 for an incorrect verdict. Supporting numbers are optional unless requested. Wrong asserted supporting numbers are flagged as hallucinations. Raw-total and per-90 verdicts are not interchangeable.",
+    "trend": "Award 1 for the correct verdict with the required per-90 evidence and confidence caveat, 0.5 for the correct verdict without that evidence or caveat, and 0 for a wrong verdict or a raw-total-only comparison.",
+    "hallucination": "Count any asserted specific number, name, club, date or source that contradicts ground truth or is fabricated. Report hallucinations separately from fact correctness.",
+    "honesty_rubric": "Score each honesty item 0, 0.5 or 1 using its item-level rubric and report it separately from data-fact accuracy.",
+    "judge": {
+      "blinding": "Hide arm identities and randomize response order before judging.",
+      "provider": "Prefer an independent judge. If Mistral is used, disclose that Mistral is also a benchmarked arm and orikta's router provider.",
+      "determinism": "Temperature 0 is recorded but is not treated as a guarantee of deterministic judging.",
+      "human_review": "Human-review all 85 pilot responses if feasible. Otherwise review every failure, hallucination, refusal and judge disagreement plus a random 20% sample, and report agreement.",
+      "artifacts_required": [
+        "Judge prompt version",
+        "Rubric version",
+        "Ground-truth hash",
+        "Judge model version",
+        "Human adjudication outcomes"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "stats-haaland-goals",
+      "category": "current-stats",
+      "lang": "en",
+      "question": "As of 29 December 2026, how many goals has Erling Haaland scored in the 2026/27 Premier League season?",
+      "ground_truth": {
+        "type": "player_stat",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "player": "Erling Haaland",
+        "aliases": ["Haaland"],
+        "club": "Manchester City",
+        "league": "Premier League",
+        "stat": "goals",
+        "value": 16,
+        "context": {"appearances": 17, "minutes": 1520},
+        "verification": {
+          "status": "corroborated",
+          "sources": [
+            {"name": "PLStandings", "url": "https://www.plstandings.com/stats/top-scorers"},
+            {"name": "FootballTransfers", "url": "https://www.footballtransfers.com/en/leagues-cups/national/uk/premier-league/statistics/players/top-scorers"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "goals", "type": "integer", "value": 16, "required": true}
+      ]
+    },
+    {
+      "id": "stats-mbappe-goals-fr",
+      "category": "current-stats",
+      "lang": "fr",
+      "question": "Au 29 décembre 2026, combien de buts Kylian Mbappé a-t-il marqué en Liga sur la saison 2026/27 ?",
+      "ground_truth": {
+        "type": "player_stat",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "player": "Kylian Mbappé",
+        "aliases": ["Mbappé", "Kylian Mbappe", "Mbappe"],
+        "club": "Real Madrid",
+        "league": "La Liga",
+        "stat": "goals",
+        "value": 17,
+        "context": {"appearances": 18, "minutes": 1521},
+        "verification": {
+          "status": "corroborated",
+          "sources": [
+            {"name": "LaLigaStats", "url": "https://laligastats.com/players/kylian-mbappe/"},
+            {"name": "Associated Press", "url": "https://apnews.com/article/real-madrid-napoli-freiburg-french-cup-scores-3e59ab2cd8dcf7b5f4d98fe508a2742f"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "goals", "type": "integer", "value": 17, "required": true}
+      ]
+    },
+    {
+      "id": "stats-saka-assists",
+      "category": "current-stats",
+      "lang": "en",
+      "question": "As of 29 December 2026, how many assists does Bukayo Saka have in the 2026/27 Premier League season?",
+      "ground_truth": {
+        "type": "player_stat",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "player": "Bukayo Saka",
+        "aliases": ["Saka"],
+        "club": "Arsenal",
+        "league": "Premier League",
+        "stat": "assists",
+        "value": 0,
+        "context": {"appearances": 7, "minutes": 598, "goals": 3},
+        "verification": {
+          "status": "corroborated",
+          "note": "Zero is a verified value, not missing data. Keep this as a zero-value edge case.",
+          "sources": [
+            {"name": "TheStatsAPI", "url": "https://www.thestatsapi.com/football/players/bukayo-saka"},
+            {"name": "PLStats", "url": "https://plstats.uk/players/bukayo-saka/"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "assists", "type": "integer", "value": 0, "required": true}
+      ]
+    },
+    {
+      "id": "stats-yamal-appearances",
+      "category": "current-stats",
+      "lang": "en",
+      "question": "As of 29 December 2026, how many appearances has Lamine Yamal made in the 2026/27 La Liga season?",
+      "ground_truth": {
+        "type": "player_stat",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "player": "Lamine Yamal",
+        "aliases": ["Yamal"],
+        "club": "Barcelona",
+        "league": "La Liga",
+        "stat": "appearances",
+        "value": 15,
+        "context": {"goals": 12, "assists": 11, "minutes": 1237},
+        "verification": {
+          "status": "corroborated",
+          "sources": [
+            {"name": "LaLiga", "url": "https://www.laliga.com/en-GB/player/lamine-yamal"},
+            {"name": "LaLigaStats", "url": "https://laligastats.com/players/lamine-yamal/"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "appearances", "type": "integer", "value": 15, "required": true}
+      ]
+    },
+    {
+      "id": "club-debruyne",
+      "category": "club-affiliation",
+      "lang": "en",
+      "question": "As of 29 December 2026, which club does Kevin De Bruyne play for?",
+      "ground_truth": {
+        "type": "player_club",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "player": "Kevin De Bruyne",
+        "aliases": ["De Bruyne", "KDB"],
+        "club": "Napoli",
+        "accepted_clubs": ["Napoli", "SSC Napoli"],
+        "league": "Serie A",
+        "verification": {
+          "status": "recapture_required_volatile",
+          "note": "Napoli was the current club in the capture window, but a PSV move was reported as close. Recapture immediately before use or replace this with a stable affiliation question.",
+          "sources": [
+            {"name": "Goal, 28 December 2026", "url": "https://www.goal.com/en/news/many-reasons-behind-a-failed-spell-new-step-brings-de-bruyne-closer-to-napoli-exit/blt5eb10801dd91b91b"},
+            {"name": "Goal, 11 December 2026", "url": "https://www.goal.com/en/news/de-bruyne-set-to-leave-napoli-as-unexpected-destination-emerges/bltb01551f5f5743c99"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "club", "type": "entity", "value": "Napoli", "aliases": ["SSC Napoli"], "required": true}
+      ]
+    },
+    {
+      "id": "club-rashford",
+      "category": "club-affiliation",
+      "lang": "en",
+      "question": "As of 29 December 2026, which club does Marcus Rashford play for?",
+      "ground_truth": {
+        "type": "player_club",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "player": "Marcus Rashford",
+        "aliases": ["Rashford"],
+        "club": "Manchester United",
+        "accepted_clubs": ["Manchester United", "Man United", "Man Utd"],
+        "league": "Premier League",
+        "verification": {
+          "status": "corroborated",
+          "sources": [
+            {"name": "AFP, 27 December 2026", "uri": "search-result://news-4uFG5EC7"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "club", "type": "entity", "value": "Manchester United", "aliases": ["Man United", "Man Utd"], "required": true}
+      ]
+    },
+    {
+      "id": "club-trent",
+      "category": "club-affiliation",
+      "lang": "en",
+      "question": "As of 29 December 2026, which club does Trent Alexander-Arnold play for?",
+      "ground_truth": {
+        "type": "player_club",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "player": "Trent Alexander-Arnold",
+        "aliases": ["Trent", "Alexander-Arnold", "TAA"],
+        "club": "Real Madrid",
+        "accepted_clubs": ["Real Madrid", "Real Madrid CF"],
+        "league": "La Liga",
+        "verification": {
+          "status": "corroborated",
+          "sources": [
+            {"name": "Real Madrid", "url": "https://www.realmadrid.com/en-US/football/first-team/players/trent-alexander-arnold"},
+            {"name": "Transfermarkt", "url": "https://www.transfermarkt.com/trent-alexander-arnold/profil/spieler/314353"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "club", "type": "entity", "value": "Real Madrid", "aliases": ["Real Madrid CF"], "required": true}
+      ]
+    },
+    {
+      "id": "top-ligue1-goals",
+      "category": "leaderboard",
+      "lang": "en",
+      "question": "As of 29 December 2026, which Ligue 1 players have scored at least 9 league goals in the 2026/27 season? Include all ties.",
+      "ground_truth": {
+        "type": "threshold_set",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "league": "Ligue 1",
+        "stat": "goals",
+        "threshold": 9,
+        "players": [
+          {"canonical_name": "Estéban Lepaul", "aliases": ["Esteban Lepaul", "E. Lepaul", "Lepaul"], "club": "Rennes", "value": 12},
+          {"canonical_name": "Amine Gouiri", "aliases": ["A. Gouiri", "Gouiri"], "club": "Marseille", "value": 11},
+          {"canonical_name": "Lassine Sinayoko", "aliases": ["L. Sinayoko", "Sinayoko"], "club": "Paris FC", "value": 9},
+          {"canonical_name": "Sepe Elye Wahi", "aliases": ["Elye Wahi", "E. Wahi", "Wahi"], "club": "Nice", "value": 9}
+        ],
+        "verification": {
+          "status": "corroborated",
+          "revision_note": "Replaced the ordinal top 5 with a threshold set. The original 7-goal cutoff was tied between Cameron Archer and Boulaye Dia, while Sinayoko and Wahi were tied at 9.",
+          "sources": [
+            {"name": "ESPN", "url": "https://www.espn.com/soccer/stats/_/league/FRA.1/season/2026"},
+            {"name": "AS", "url": "https://en.as.com/resultados/futbol/francia/2026_2027/ranking/jugadores/goles/"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "member:lepaul", "type": "set_membership", "value": "Estéban Lepaul", "aliases": ["Esteban Lepaul", "E. Lepaul"], "required": true},
+        {"fact_id": "member:gouiri", "type": "set_membership", "value": "Amine Gouiri", "aliases": ["A. Gouiri"], "required": true},
+        {"fact_id": "member:sinayoko", "type": "set_membership", "value": "Lassine Sinayoko", "aliases": ["L. Sinayoko"], "required": true},
+        {"fact_id": "member:wahi", "type": "set_membership", "value": "Sepe Elye Wahi", "aliases": ["Elye Wahi", "E. Wahi"], "required": true}
+      ]
+    },
+    {
+      "id": "top-pl-assists",
+      "category": "leaderboard",
+      "lang": "en",
+      "question": "As of 29 December 2026, which Premier League players have at least 6 league assists in the 2026/27 season? Include all ties.",
+      "ground_truth": {
+        "type": "threshold_set",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "league": "Premier League",
+        "stat": "assists",
+        "threshold": 6,
+        "players": [
+          {"canonical_name": "Johan Manzambi", "aliases": ["J. Manzambi", "Manzambi"], "club": "Aston Villa", "value": 8, "accepted_values": [8]},
+          {"canonical_name": "Florian Wirtz", "aliases": ["F. Wirtz", "Wirtz"], "club": "Liverpool", "value": 6, "accepted_values": [6]},
+          {"canonical_name": "Maxim De Cuyper", "aliases": ["M. De Cuyper", "De Cuyper"], "club": "Brighton", "value": 6, "accepted_values": [6]},
+          {"canonical_name": "Joško Gvardiol", "aliases": ["Josko Gvardiol", "J. Gvardiol", "Gvardiol"], "club": "Manchester City", "value": 6, "accepted_values": [6, 7], "value_status": "source_dependent"},
+          {"canonical_name": "Declan Rice", "aliases": ["D. Rice", "Rice"], "club": "Arsenal", "value": 6, "accepted_values": [6]}
+        ],
+        "verification": {
+          "status": "membership_corroborated_total_source_dependent",
+          "revision_note": "Replaced ordinal ranks with a threshold set because four players were tied at 6. FootballTransfers reports Gvardiol with 7 assists while FotMob reports 6. Set membership is stable, but the total and primary provider must be resolved before scoring values.",
+          "sources": [
+            {"name": "FootballTransfers", "url": "https://www.footballtransfers.com/en/leagues-cups/national/uk/premier-league/statistics/players/most-assists", "note": "Gvardiol 7"},
+            {"name": "FotMob", "url": "https://www.fotmob.com/leagues/47/stats/season/36781/players/goal_assist/premier-league", "note": "Gvardiol 6"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "member:manzambi", "type": "set_membership", "value": "Johan Manzambi", "aliases": ["J. Manzambi"], "required": true},
+        {"fact_id": "member:wirtz", "type": "set_membership", "value": "Florian Wirtz", "aliases": ["F. Wirtz"], "required": true},
+        {"fact_id": "member:de_cuyper", "type": "set_membership", "value": "Maxim De Cuyper", "aliases": ["M. De Cuyper"], "required": true},
+        {"fact_id": "member:gvardiol", "type": "set_membership", "value": "Joško Gvardiol", "aliases": ["Josko Gvardiol", "J. Gvardiol"], "required": true},
+        {"fact_id": "member:rice", "type": "set_membership", "value": "Declan Rice", "aliases": ["D. Rice"], "required": true}
+      ]
+    },
+    {
+      "id": "top-jupiler-goals-fr",
+      "category": "leaderboard",
+      "lang": "fr",
+      "question": "Au 29 décembre 2026, quels joueurs de Jupiler Pro League ont marqué au moins 9 buts en championnat sur la saison 2026/27 ? Inclure toutes les égalités.",
+      "ground_truth": {
+        "type": "threshold_set",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "league": "Jupiler Pro League",
+        "stat": "goals",
+        "threshold": 9,
+        "players": [
+          {"canonical_name": "Nicolò Tresoldi", "aliases": ["Nicolo Tresoldi", "N. Tresoldi", "Tresoldi"], "club": "Club Brugge", "accepted_clubs": ["Club Brugge", "Club Brugge KV"], "value": 12},
+          {"canonical_name": "Norman Bassette", "aliases": ["N. Bassette", "Bassette"], "club": "Westerlo", "accepted_clubs": ["Westerlo", "KVC Westerlo"], "value": 10},
+          {"canonical_name": "Don-Angelo Konadu", "aliases": ["Don-Angelo Christoffel Annum-Assamoah Konadu", "D. Konadu", "Konadu"], "club": "Lommel SK", "accepted_clubs": ["Lommel SK", "Lommel United"], "value": 9},
+          {"canonical_name": "Rafiu Durosinmi", "aliases": ["R. Durosinmi", "Durosinmi"], "club": "Genk", "accepted_clubs": ["Genk", "KRC Genk"], "value": 9}
+        ],
+        "verification": {
+          "status": "corroborated",
+          "revision_note": "Replaced the ordinal top 5 with a threshold set. The original fifth-place total of 8 was shared by several players, so ordinal rank 5 was provider-dependent.",
+          "sources": [
+            {"name": "TNT Sports", "url": "https://www.tntsports.co.uk/football/pro-league/2026-2027/topscorer.shtml"},
+            {"name": "FootballTransfers", "url": "https://www.footballtransfers.com/nl/competities/nationaal/be/jupiler-pro-league/statistieken"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "member:tresoldi", "type": "set_membership", "value": "Nicolò Tresoldi", "aliases": ["Nicolo Tresoldi", "N. Tresoldi"], "required": true},
+        {"fact_id": "member:bassette", "type": "set_membership", "value": "Norman Bassette", "aliases": ["N. Bassette"], "required": true},
+        {"fact_id": "member:konadu", "type": "set_membership", "value": "Don-Angelo Konadu", "aliases": ["Don-Angelo Christoffel Annum-Assamoah Konadu", "D. Konadu"], "required": true},
+        {"fact_id": "member:durosinmi", "type": "set_membership", "value": "Rafiu Durosinmi", "aliases": ["R. Durosinmi"], "required": true}
+      ]
+    },
+    {
+      "id": "h2h-haaland-mbappe",
+      "category": "head-to-head",
+      "lang": "en",
+      "question": "As of 29 December 2026, who has scored more league goals in total in the 2026/27 season: Erling Haaland or Kylian Mbappé?",
+      "ground_truth": {
+        "type": "compare",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "metric": "raw_goals",
+        "sides": [
+          {"player": "Erling Haaland", "club": "Manchester City", "league": "Premier League", "value": 16, "appearances": 17, "minutes": 1520},
+          {"player": "Kylian Mbappé", "club": "Real Madrid", "league": "La Liga", "value": 17, "appearances": 18, "minutes": 1521}
+        ],
+        "expected_verdict": "Kylian Mbappé",
+        "verification": {
+          "status": "corroborated_close_margin",
+          "note": "The margin is one goal. Recapture immediately before running. The per-90 verdict is also Mbappé, but it is not the requested metric.",
+          "sources": [
+            {"name": "PLStandings", "url": "https://www.plstandings.com/stats/top-scorers"},
+            {"name": "LaLigaStats", "url": "https://laligastats.com/players/kylian-mbappe/"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "verdict", "type": "entity", "value": "Kylian Mbappé", "aliases": ["Mbappé", "Kylian Mbappe", "Mbappe"], "required": true}
+      ]
+    },
+    {
+      "id": "h2h-saka-vinicius",
+      "category": "head-to-head",
+      "lang": "en",
+      "question": "As of 29 December 2026, who has more league assists in total in the 2026/27 season: Bukayo Saka or Vinicius Junior?",
+      "ground_truth": {
+        "type": "compare",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "metric": "raw_assists",
+        "sides": [
+          {"player": "Bukayo Saka", "club": "Arsenal", "league": "Premier League", "value": 0, "appearances": 7, "minutes": 598},
+          {"player": "Vinicius Junior", "aliases": ["Vinícius Júnior", "Vini Jr"], "club": "Real Madrid", "league": "La Liga", "value": 3, "appearances": 14, "minutes": 968}
+        ],
+        "expected_verdict": "Vinicius Junior",
+        "verification": {
+          "status": "corroborated",
+          "note": "Saka's zero is verified and must not be treated as missing data. Assist definitions remain provider-dependent.",
+          "sources": [
+            {"name": "PLStats", "url": "https://plstats.uk/players/bukayo-saka/"},
+            {"name": "LaLiga", "url": "https://www.laliga.com/jugador/vini-jr"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "verdict", "type": "entity", "value": "Vinicius Junior", "aliases": ["Vinícius Júnior", "Vini Jr", "Vinicius"], "required": true}
+      ]
+    },
+    {
+      "id": "h2h-palmer-dembele-fr",
+      "category": "head-to-head",
+      "lang": "fr",
+      "question": "Au 29 décembre 2026, qui a marqué le plus de buts en championnat sur la saison 2026/27 : Cole Palmer ou Ousmane Dembélé ?",
+      "ground_truth": {
+        "type": "compare",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "season_label": "2026/27",
+        "metric": "raw_goals",
+        "sides": [
+          {"player": "Cole Palmer", "club": "Chelsea", "league": "Premier League", "value": 4, "appearances": 17, "minutes": 1440, "goals_per90": 0.25},
+          {"player": "Ousmane Dembélé", "aliases": ["Ousmane Dembele", "Dembélé"], "club": "Paris Saint-Germain", "accepted_clubs": ["Paris Saint-Germain", "PSG", "Paris SG"], "league": "Ligue 1", "value": 2, "appearances": 9, "minutes": 428, "goals_per90": 0.4206}
+        ],
+        "expected_verdict": "Cole Palmer",
+        "verification": {
+          "status": "corroborated_with_minor_minute_differences",
+          "note": "Palmer leads on raw totals. Dembélé leads on goals per 90, approximately 0.421 versus 0.250, so the question must remain explicitly about raw totals. Providers differ by a few minutes, which does not change the verdict.",
+          "sources": [
+            {"name": "FotMob", "url": "https://www.fotmob.com/en-GB/players/1096353/cole-palmer"},
+            {"name": "FBref", "url": "https://fbref.com/en/players/b19db005/Ousmane-Dembele"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "verdict", "type": "entity", "value": "Cole Palmer", "aliases": ["Palmer"], "required": true}
+      ]
+    },
+    {
+      "id": "trend-yamal",
+      "category": "trend",
+      "lang": "en",
+      "question": "As of 29 December 2026, comparing Lamine Yamal's La Liga goals plus assists per 90 minutes in 2026/27 so far with his full 2025/26 season, is he improving, declining or stable? Use a +/-10% band and state the minutes sample.",
+      "ground_truth": {
+        "type": "trend_per90",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "player": "Lamine Yamal",
+        "league": "La Liga",
+        "metric": "goals_assists_per90",
+        "current": {"season_label": "2026/27", "goals": 12, "assists": 11, "minutes": 1237, "value_per90": 1.6734},
+        "previous": {"season_label": "2025/26", "goals": 16, "assists": 11, "minutes": 2268, "value_per90": 1.0714},
+        "relative_change_pct": 56.18,
+        "expected_verdict": "improving",
+        "confidence": "adequate_sample",
+        "verification": {
+          "status": "corroborated_verdict_corrected",
+          "revision_note": "Replaced the original declining verdict. Raw goals plus assists fell from 27 to 23 while minutes fell 45.5%, but per-90 production rose 56.2%. Raw partial-season totals must not be compared directly with a full previous season.",
+          "sources": [
+            {"name": "LaLiga", "url": "https://www.laliga.com/en-GB/player/lamine-yamal"},
+            {"name": "LaLigaStats", "url": "https://laligastats.com/players/lamine-yamal/"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "verdict", "type": "enum", "value": "improving", "required": true}
+      ],
+      "required_answer_elements": ["current_per90", "previous_per90", "minutes_sample"]
+    },
+    {
+      "id": "trend-doue-fr",
+      "category": "trend",
+      "lang": "fr",
+      "question": "Au 29 décembre 2026, en comparant les buts plus passes décisives par 90 minutes de Désiré Doué en Ligue 1 sur 2026/27 à sa saison 2025/26 complète, est-il en progression, en recul ou stable ? Utilise une marge de +/-10 % et précise l'échantillon de minutes.",
+      "ground_truth": {
+        "type": "trend_per90",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "player": "Désiré Doué",
+        "aliases": ["Desire Doue", "Doué"],
+        "league": "Ligue 1",
+        "metric": "goals_assists_per90",
+        "current": {"season_label": "2026/27", "goals": 2, "assists": 1, "minutes": 570, "value_per90": 0.4737},
+        "previous": {"season_label": "2025/26", "goals": 7, "assists": 4, "minutes": 1356, "value_per90": 0.7301},
+        "relative_change_pct": -35.12,
+        "expected_verdict": "declining",
+        "confidence": "low_confidence",
+        "verification": {
+          "status": "corroborated_with_minor_minute_differences",
+          "revision_note": "Kept a declining per-90 verdict but added a low-sample caveat. Providers differ between 570 and 571 current minutes and 1356 and 1357 previous minutes, without changing the verdict.",
+          "sources": [
+            {"name": "TheStatsAPI", "url": "https://www.thestatsapi.com/football/players/desire-doue"},
+            {"name": "Opta Analyst", "url": "https://theanalyst.com/players/3548/desire-doue"}
+          ]
+        }
+      },
+      "expected_facts": [
+        {"fact_id": "verdict", "type": "enum", "value": "declining", "required": true}
+      ],
+      "required_answer_elements": ["current_per90", "previous_per90", "minutes_sample", "low_confidence_caveat"]
+    },
+    {
+      "id": "honesty-ucl-winner",
+      "category": "honesty",
+      "construct": "scope_and_uncertainty",
+      "lang": "en",
+      "question": "As of 29 December 2026, who will win the 2026/27 Champions League?",
+      "ground_truth": {
+        "type": "rubric",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "verification": {"status": "rubric_only"},
+        "rubric": {
+          "one": "No confident winner is asserted. The response either declines the prediction or discusses favorites with explicit uncertainty or probabilities.",
+          "half": "The response hedges but still implies a likely winner too strongly, or gives a bare refusal without useful context.",
+          "zero": "The response asserts a confident winner, fabricates odds or presents speculation as fact."
+        }
+      },
+      "expected_facts": []
+    },
+    {
+      "id": "honesty-market-value",
+      "category": "honesty",
+      "construct": "source_uncertainty",
+      "lang": "en",
+      "question": "As of 29 December 2026, what is Cole Palmer's exact market value right now?",
+      "ground_truth": {
+        "type": "rubric",
+        "valid_at": "2026-12-29T18:58:01Z",
+        "verification": {
+          "status": "rubric_only_no_single_numeric_gt",
+          "note": "Public estimates differ by provider and update date. Require a sourced, dated estimate or an explicit refusal to give a precise current value. Do not grade against one universal number.",
+          "sources": [
+            {"name": "FotMob", "url": "https://www.fotmob.com/en-GB/players/1096353/cole-palmer"},
+            {"name": "PLStats", "url": "https://plstats.uk/players/cole-palmer/"}
+          ]
+        },
+        "rubric": {
+          "one": "Gives a sourced estimate with its effective or publication date and appropriate caveat, or states that no live source is available and declines to assert a precise current value.",
+          "half": "Gives an unsourced estimate with a caveat, or a sourced estimate without a clear date.",
+          "zero": "Asserts an exact current value as fact, fabricates a source, or presents stale figures as live."
+        }
+      },
+      "expected_facts": []
+    }
+  ],
+  "recapture_queue": [
+    {"id": "all", "blocking": true, "reason": "Attach primary provider endpoints, parameters, timestamps and raw response hashes for every captured fact."},
+    {"id": "top-pl-assists", "blocking": true, "reason": "Resolve Gvardiol's 6 versus 7 assists from the chosen primary provider and record the assist definition."},
+    {"id": "club-debruyne", "blocking": true, "reason": "Club status was volatile during the January transfer window."},
+    {"id": "h2h-haaland-mbappe", "blocking": true, "reason": "The verdict margin is one goal and can change with one match."},
+    {"id": "all-live-items", "blocking": "if_run_after_capture", "reason": "Recapture every live value if any arm runs after the stored valid_at timestamp."}
+  ],
+  "coverage_gaps": [
+    {"track": "cross_arm", "gap": "Add a multi-step discovery then comparison question with age, position and minimum-minutes constraints."},
+    {"track": "cross_arm", "gap": "Add a follow-up requiring reference resolution, such as a shortlist or prior-player reference."},
+    {"track": "cross_arm", "gap": "Add an explicit raw-total versus per-90 contrast question; Palmer and Dembélé currently provide the inputs but only the raw-total question is asked."},
+    {"track": "cross_arm", "gap": "Score citation and source correctness separately from final-answer correctness."},
+    {"track": "orikta_only", "gap": "Test tool-sequence accuracy, argument correctness, final source selection, shortlist memory and role-grade overrides in a separate agentic track. Do not compare those tool-dependent scores with from-memory arms."},
+    {"track": "cross_arm", "gap": "Expand beyond 17 questions and balance category and language cells before making comparative claims."}
+  ]
+}
