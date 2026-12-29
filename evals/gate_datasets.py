@@ -63,12 +63,20 @@ _SCOPE_H0_HAND = [
     "Désiré Doué is injured, who should PSG sign to replace him?",
     "Players similar to Kimmich in the Big 5",
     "Find me a cheaper version of Haaland",
+    # injury / suspension replacement searches (production false positives)
+    "Désiré Doué est blessé, qui peut le remplacer en Ligue 1 ?",
+    "Qui peut remplacer Mbappé s'il est blessé ?",
+    "Saliba est suspendu, qui peut le remplacer ?",
+    "Who can replace injured Rodri in Manchester City's midfield?",
     # discover
     "Find the best U21 left-backs in Ligue 1",
     "Trouve les meilleurs jeunes milieux en Ligue 1",
     "Best young wingers at Barcelona",
     "Top 10 strikers of the Premier League",
     "Donne moi les 5 meilleurs buteurs de Jupiler Pro League",
+    "Qui sont les meilleurs buteurs d'Anderlecht ?",
+    "Who are the top scorers of Arsenal?",
+    "Meilleurs joueurs du FC Metz cette saison",
     "Who has the best grade as central defender in Ligue 1 with minimum 800 minutes?",
     "Best defensive midfielders in Serie A under 23",
     "Qui est le meilleur milieu de Marseille cette saison ?",
@@ -102,6 +110,18 @@ _SCOPE_H0_TEMPLATES = [
     ("similar-{p}", "Who plays like {p}?", [
         "Kevin De Bruyne", "Mohamed Salah", "Robert Lewandowski", "Trent Alexander-Arnold",
         "Joshua Kimmich", "Rodri", "Bernardo Silva", "Bruno Fernandes",
+    ]),
+    ("fr-injured-{p}", "{p} est blessé, qui peut le remplacer ?", [
+        "Kylian Mbappé", "William Saliba", "Jamal Musiala", "Rodri",
+        "Vinicius Junior", "Eduardo Camavinga", "Lamine Yamal", "Declan Rice",
+    ]),
+    ("club-scorers-{c}", "Who are the top scorers of {c}?", [
+        "Anderlecht", "Ajax", "Club Brugge", "Real Madrid", "Bayern Munich",
+        "Inter Milan", "Arsenal", "Olympique Lyonnais",
+    ]),
+    ("fr-club-scorers-{c}", "Qui sont les meilleurs buteurs de {c} ?", [
+        "Anderlecht", "l'Ajax", "le Club Brugge", "le Real Madrid",
+        "le Bayern Munich", "Arsenal", "l'Inter Milan",
     ]),
     ("grade-{p}", "What grade does {p} get?", [
         "William Saliba", "Dayot Upamecano", "Antonio Rüdiger", "Achraf Hakimi",
