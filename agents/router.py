@@ -307,6 +307,11 @@ def _synthesize_answer(
         "Do not invent player data.)"
     )
     if len(context) > 12000:
+        pipeline_log.log(
+            f"[router] Answer context truncated: {len(context)} → 12000 chars "
+            f"— tail of last source may be lost",
+            level="warning",
+        )
         context = context[:12000] + "\n…(truncated)"
     prompt = render("answer_v0.3.j2", user_query=user_query, sources=context)
     answer = ""
