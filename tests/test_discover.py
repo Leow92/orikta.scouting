@@ -39,11 +39,15 @@ def _entry(
     dribbles: float = 1.0,
     pass_acc: float = 80.0,
     team: str | None = None,
+    nationality: str | None = None,
 ) -> dict:
     """Minimal API-football pool entry. Counts derived from per-90 rates."""
     n = minutes / 90
+    info = {"name": name, "age": age, "position": position}
+    if nationality:
+        info["nationality"] = nationality
     return {
-        "player": {"name": name, "age": age, "position": position},
+        "player": info,
         "statistics": [{
             "games":    {"minutes": minutes, "position": position},
             "goals":    {"total": round(goals * n), "assists": round(assists * n),
@@ -695,3 +699,76 @@ class TestBig5Scope:
             md = discover_players({"league": "Big 5", "rank_by": "goals", "top_n": 3})
         first_row = next(l for l in md.splitlines() if l.startswith("| 1 |"))
         assert "LaLiga Star" in first_row   # 1.2 goals/90 × 20 = 24 goals — top
+
+
+class TestNationality:
+    """Nationality criterion: coercion (FR/EN adjectives → country name),
+    candidate filtering, and the Big-5 default for nationality-only queries."""
+
+    def test_coerce_aliases(self):
+        from tools.discover import _coerce_nationality
+        assert _coerce_nationality("belges") == "Belgium"
+        assert _coerce_nationality("Belgian") == "Belgium"
+        assert _coerce_nationality("néerlandais") == "Netherlands"
+        assert _coerce_nationality("Dutch") == "Netherlands"
+        assert _coerce_nationality("brésiliens") == "Brazil"
+        assert _coerce_nationality("marocain") == "Morocco"
+        assert _coerce_nationality(None) is None
+        assert _coerce_nationality("") is None
+        assert _coerce_nationality("  ") is None
+
+    def test_coerce_unknown_passthrough(self):
+        # unmapped countries pass through for substring matching
+        from tools.discover import _coerce_nationality
+        assert _coerce_nationality("Kosovo") == "Kosovo"
+
+    def test_nationality_matches(self):
+        from tools.discover import _nationality_matches
+        assert _nationality_matches("Belgium", "Belgium")
+        assert _nationality_matches("Côte d'Ivoire", "cote d'ivoire")
+        assert not _nationality_matches("Belgium", "France")
+
+    def test_discover_core_filters_by_nationality(self):
+        pool = [
+            _entry("Belgian Star", 2000, "Attacker", age=25,
+                   goals=0.8, nationality="Belgium"),
+            _entry("French Star", 2000, "Attacker", age=25,
+                   goals=0.9, nationality="France"),
+            _entry("Other Star", 2000, "Attacker", age=25,
+                   goals=0.7, nationality="Spain"),
+        ]
+        md = _discover_core(pool, "Big 5 leagues", 2026,
+                            group_filter=None, role_hint=None, role_label=None,
+                            max_age=None, top_n=5, rank_by="goals",
+                            nationality_filter="Belgium")
+        assert "Belgian Star" in md
+        assert "French Star" not in md
+        assert "Other Star" not in md
+
+    def test_nationality_query_without_league_defaults_to_big5(self):
+        """'best Belgian players' (no league) must pool all five leagues,
+        not just the default league."""
+        from unittest.mock import patch
+        pools = {
+            39: [_entry("PL Belgian", 1800, "Attacker", age=24,
+                        goals=0.9, nationality="Belgium")],
+            140: [], 78: [], 135: [], 61: [],
+        }
+        with patch("tools.discover.get_league_players",
+                   side_effect=lambda lid, s, max_pages=50: pools[lid]) as mp:
+            md = discover_players({"nationality": "belges", "top_n": 5})
+        fetched = sorted(c.args[0] for c in mp.call_args_list)
+        assert fetched == sorted(BIG5_LEAGUE_IDS)
+        assert "PL Belgian" in md
+
+    def test_nationality_no_candidates_message(self):
+        pool = [
+            _entry("French Star", 2000, "Attacker", age=25,
+                   goals=0.9, nationality="France"),
+        ]
+        md = _discover_core(pool, "Big 5 leagues", 2026,
+                           group_filter=None, role_hint=None, role_label=None,
+                           max_age=None, top_n=5, rank_by="goals",
+                           nationality_filter="Belgium")
+        assert "Belgium" in md
+        assert "⚠️" in md

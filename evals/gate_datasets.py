@@ -77,6 +77,12 @@ _SCOPE_H0_HAND = [
     "Qui sont les meilleurs buteurs d'Anderlecht ?",
     "Who are the top scorers of Arsenal?",
     "Meilleurs joueurs du FC Metz cette saison",
+    # nationality-based discovery (production false positive)
+    "Quels sont les meilleurs joueurs belges ?",
+    "Who are the best Belgian players?",
+    "Meilleurs joueurs français de Ligue 1",
+    "Top Dutch players in the Premier League",
+    "Qui sont les meilleurs jeunes joueurs brésiliens ?",
     "Who has the best grade as central defender in Ligue 1 with minimum 800 minutes?",
     "Best defensive midfielders in Serie A under 23",
     "Qui est le meilleur milieu de Marseille cette saison ?",
@@ -122,6 +128,14 @@ _SCOPE_H0_TEMPLATES = [
     ("fr-club-scorers-{c}", "Qui sont les meilleurs buteurs de {c} ?", [
         "Anderlecht", "l'Ajax", "le Club Brugge", "le Real Madrid",
         "le Bayern Munich", "Arsenal", "l'Inter Milan",
+    ]),
+    ("fr-nationality-{c}", "Quels sont les meilleurs joueurs {c} ?", [
+        "belges", "français", "néerlandais", "brésiliens",
+        "anglais", "espagnols", "allemands", "portugais",
+    ]),
+    ("nationality-{c}", "Who are the best {c} players?", [
+        "Belgian", "French", "Dutch", "Brazilian",
+        "English", "Spanish", "German", "Portuguese",
     ]),
     ("grade-{p}", "What grade does {p} get?", [
         "William Saliba", "Dayot Upamecano", "Antonio Rüdiger", "Achraf Hakimi",

@@ -85,6 +85,63 @@ def is_big5_scope(league_raw) -> bool:
 # Club resolution
 # ------------------------------------------------------------------
 
+# Nationality alias → canonical API-football nationality (player.nationality
+# holds English country names: "Belgium", "France"...).  Query adjectives
+# ("belges", "Belgian") never substring-match the country name, so the
+# common football nations are mapped explicitly; anything else falls back
+# to accent-insensitive substring matching against the data value.
+_NATIONALITY_ALIASES = {
+    "belge": "Belgium", "belges": "Belgium", "belgian": "Belgium",
+    "belgium": "Belgium",
+    "france": "France", "francais": "France", "francaise": "France",
+    "french": "France",
+    "pays bas": "Netherlands", "netherlands": "Netherlands",
+    "neerlandais": "Netherlands", "hollandais": "Netherlands",
+    "dutch": "Netherlands", "holland": "Netherlands", "hollande": "Netherlands",
+    "bresil": "Brazil", "bresilien": "Brazil", "bresiliens": "Brazil",
+    "brazil": "Brazil", "brazilian": "Brazil",
+    "angleterre": "England", "anglais": "England", "anglaise": "England",
+    "england": "England", "english": "England",
+    "espagne": "Spain", "espagnol": "Spain", "espagnols": "Spain",
+    "spain": "Spain", "spanish": "Spain",
+    "allemagne": "Germany", "allemand": "Germany", "allemands": "Germany",
+    "germany": "Germany", "german": "Germany",
+    "portugal": "Portugal", "portugais": "Portugal",
+    "italie": "Italy", "italien": "Italy", "italiens": "Italy",
+    "italy": "Italy", "italian": "Italy",
+    "argentine": "Argentina", "argentin": "Argentina",
+    "argentina": "Argentina",
+    "croatie": "Croatia", "croate": "Croatia", "croatia": "Croatia",
+    "maroc": "Morocco", "marocain": "Morocco", "morocco": "Morocco",
+    "algerie": "Algeria", "algerien": "Algeria", "algeria": "Algeria",
+    "senegal": "Senegal", "senegalais": "Senegal",
+    "japon": "Japan", "japonais": "Japan", "japan": "Japan",
+    "danemark": "Denmark", "danois": "Denmark", "denmark": "Denmark",
+    "pologne": "Poland", "polonais": "Poland", "poland": "Poland",
+    "uruguay": "Uruguay", "uruguayen": "Uruguay",
+    "colombie": "Colombia", "colombien": "Colombia", "colombia": "Colombia",
+}
+
+
+def _coerce_nationality(raw) -> Optional[str]:
+    """Free-text nationality → canonical data value (or None).
+
+    Known aliases map to the API-football country name; unknown inputs are
+    kept as-is so the substring matcher can still try (e.g. "Kosovo").
+    """
+    if not raw or not str(raw).strip():
+        return None
+    key = _strip_accents(str(raw).lower().strip())
+    return _NATIONALITY_ALIASES.get(key, str(raw).strip())
+
+
+def _nationality_matches(value: str, filter_str: str) -> bool:
+    """Accent/case-insensitive substring match in both directions."""
+    a = _strip_accents(value.lower())
+    b = _strip_accents(filter_str.lower())
+    return b in a or a in b
+
+
 # Club alias → (league_id, league_name, canonical team name).  A club query
 # without a league needs the league to fetch the pool; this map covers all
 # Ligue 1 clubs plus big-5 heavyweights.  Unknown clubs fall back to asking
@@ -356,6 +413,7 @@ def _discover_core(
     club_canonical: Optional[str] = None,
     rank_by: Optional[str] = None,
     min_minutes: Optional[int] = None,
+    nationality_filter: Optional[str] = None,
 ) -> str:
     """Rank the pool and build the shortlist markdown. Called by discover_players."""
 
@@ -394,6 +452,10 @@ def _discover_core(
                 continue
             if matched_team is None:
                 matched_team = team_name
+        if nationality_filter:
+            nat = ((p.get("player") or {}).get("nationality")) or ""
+            if not nat or not _nationality_matches(nat, nationality_filter):
+                continue
         info = p.get("player") or {}
         age = info.get("age")
         if max_age is not None and (age is None or int(age) > max_age):
@@ -408,6 +470,16 @@ def _discover_core(
                 f"{league_name}. Check the club name, or widen the filters.",
                 f"⚠️ Aucun joueur de **{club_filter}** ne correspond à ces critères "
                 f"en {league_name}. Vérifiez le nom du club ou élargissez les filtres.",
+                language,
+            )
+        if nationality_filter:
+            return _t(
+                f"⚠️ No **{nationality_filter}** players match these criteria in "
+                f"{league_name}. Try widening the age range, removing the "
+                "position filter, or picking another league.",
+                f"⚠️ Aucun joueur **{nationality_filter}** ne correspond à ces "
+                f"critères en {league_name}. Essayez d'élargir la tranche d'âge, "
+                "de retirer le filtre de poste, ou de choisir une autre ligue.",
                 language,
             )
         return _t(
@@ -606,6 +678,7 @@ def discover_players(
         top_n        = _coerce_top_n(criteria.get("top_n"))
         rank_by      = _resolve_rank_by(criteria.get("rank_by"))
         min_minutes  = _coerce_min_minutes(criteria.get("min_minutes"))
+        nationality  = _coerce_nationality(criteria.get("nationality"))
 
         group_filter, role_hint, role_label = resolve_position(position_raw)
         league_id, league_name, league_defaulted = resolve_league(league_raw)
@@ -639,6 +712,13 @@ def discover_players(
                 club_canonical = rc[2]
 
         # ---- 0. Big-5 combined scope (multi-league leaderboards) ----
+        # A nationality query with no league is cross-league by nature —
+        # default it to the Big-5 scope instead of the default league.
+        if nationality and league_defaulted and not club_raw:
+            league_raw = "big 5"
+            league_id, league_name, league_defaulted = resolve_league(league_raw)
+            pipeline_log.log(
+                f"[discover] Nationality query without league → Big-5 scope")
         if is_big5_scope(league_raw):
             league_name = BIG5_LABEL
             season = current_season()
@@ -655,6 +735,7 @@ def discover_players(
                 group_filter=group_filter, role_hint=role_hint, role_label=role_label,
                 max_age=max_age, top_n=top_n, language=language,
                 league_defaulted=False, rank_by=rank_by, min_minutes=min_minutes,
+                nationality_filter=nationality,
             )
 
         if league_id is None:
@@ -686,6 +767,7 @@ def discover_players(
             league_defaulted=league_defaulted,
             club_filter=club_raw, club_canonical=club_canonical,
             rank_by=rank_by, min_minutes=min_minutes,
+            nationality_filter=nationality,
         )
 
     except Exception as e:

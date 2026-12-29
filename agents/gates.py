@@ -37,7 +37,7 @@ MANIFEST_PATHS = {
 # scorer identity at runtime, so editing a template requires
 # recalibration (evals/calibrate_gates.py).
 GATE_TEMPLATES = {
-    "out_of_scope": "gate_out_of_scope_v0.2.j2",
+    "out_of_scope": "gate_out_of_scope_v0.3.j2",
     "rewrite_skip": "gate_rewrite_skip_v0.1.j2",
 }
 
