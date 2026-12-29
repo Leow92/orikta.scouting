@@ -37,12 +37,14 @@ def _api_key() -> str:
     return key
 
 
-def jev_noul(state: str, instructions: str) -> float:
+def jev_noul(state: str, instructions: str, return_usage: bool = False):
     """Ask Jev a yes/no (Noul) question about `state`.
 
     Returns the calibrated P(yes) in [0, 1] — Jev's native probability
-    channel. Raises JevError on transport/auth failures after retries;
-    callers decide fail-open vs fail-closed.
+    channel. With return_usage=True, returns (probability, usage_dict)
+    where usage_dict holds input_tokens / output_tokens when the API
+    reports them. Raises JevError on transport/auth failures after
+    retries; callers decide fail-open vs fail-closed.
     """
     payload = {
         "model": JEV_MODEL,
@@ -61,10 +63,17 @@ def jev_noul(state: str, instructions: str) -> float:
             r = requests.post(JEV_ENDPOINT, headers=headers, json=payload,
                               timeout=_TIMEOUT)
             if r.status_code == 200:
-                answer = (r.json().get("answers") or {}).get("q") or {}
+                body = r.json()
+                answer = (body.get("answers") or {}).get("q") or {}
                 prob = answer.get("noul")
                 if not isinstance(prob, (int, float)) or not 0.0 <= prob <= 1.0:
                     raise JevError(f"Jev returned no valid noul probability: {answer}")
+                if return_usage:
+                    usage = body.get("usage") or {}
+                    return float(prob), {
+                        "input_tokens": usage.get("input_tokens"),
+                        "output_tokens": usage.get("output_tokens"),
+                    }
                 return float(prob)
             if r.status_code == 429 or r.status_code >= 500:
                 last_err = JevError(f"Jev HTTP {r.status_code}: {r.text[:120]}")

@@ -15,13 +15,15 @@
 
 from __future__ import annotations
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
 from cfar import RuntimeGate
 
 import utils.pipeline_log as pipeline_log
-from utils.jev_client import JevError, jev_noul
+import utils.telemetry as telemetry
+from utils.jev_client import JEV_MODEL, JevError, jev_noul
 
 # One manifest file per gate route — each is a self-contained cfar
 # CalibrationManifest (threshold, prompt, scorer identity, calibration
@@ -110,7 +112,13 @@ def _check(route: str, text: str) -> GateDecision:
     if gate is None or route not in gate.manifest.routes:
         return GateDecision(route, fires=False, score=None)
     try:
-        score = jev_noul(text, gate_instructions(route))
+        t0 = time.perf_counter()
+        score, usage = jev_noul(text, gate_instructions(route),
+                                return_usage=True)
+        telemetry.record_llm_call(
+            f"gate_{route}", JEV_MODEL,
+            usage.get("input_tokens"), usage.get("output_tokens"),
+            (time.perf_counter() - t0) * 1000)
     except JevError as e:
         # fail-open: an unavailable gate must never block or skip anything
         pipeline_log.log(f"[gates] {route} scorer unavailable — fail-open: {e}",

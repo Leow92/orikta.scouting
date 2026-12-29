@@ -52,7 +52,7 @@ class TestFailOpen:
         _build_manifests(tmp_path)
         _use_manifests(tmp_path, monkeypatch)
 
-        def boom(text, instructions):
+        def boom(text, instructions, **kwargs):
             raise JevError("api down")
         monkeypatch.setattr(gates, "jev_noul", boom)
         decision = check_scope("Analyze Bellingham")
@@ -68,21 +68,21 @@ class TestThresholdLogic:
 
     def test_score_above_threshold_fires(self, tmp_path, monkeypatch):
         thr = self._manifest(tmp_path, monkeypatch)
-        monkeypatch.setattr(gates, "jev_noul", lambda t, i: min(0.99, thr + 0.1))
+        monkeypatch.setattr(gates, "jev_noul", lambda t, i, **k: (min(0.99, thr + 0.1), {}))
         decision = check_scope("junk query")
         assert decision.fires is True
         assert decision.score is not None
 
     def test_score_below_threshold_passes(self, tmp_path, monkeypatch):
         thr = self._manifest(tmp_path, monkeypatch)
-        monkeypatch.setattr(gates, "jev_noul", lambda t, i: max(0.001, thr - 0.05))
+        monkeypatch.setattr(gates, "jev_noul", lambda t, i, **k: (max(0.001, thr - 0.05), {}))
         decision = check_scope("Analyze Bellingham")
         assert decision.fires is False
 
     def test_unknown_route_fail_open(self, tmp_path, monkeypatch):
         # MANIFEST_PATHS has only out_of_scope; rewrite_skip is unknown
         self._manifest(tmp_path, monkeypatch)
-        monkeypatch.setattr(gates, "jev_noul", lambda t, i: 0.99)
+        monkeypatch.setattr(gates, "jev_noul", lambda t, i, **k: (0.99, {}))
         decision = check_rewrite("anything")
         assert decision.fires is False
         assert decision.score is None
@@ -96,7 +96,7 @@ class TestThresholdLogic:
         _use_manifests(tmp_path, monkeypatch,
                        routes=("out_of_scope", "rewrite_skip"))
         thr = thresholds["out_of_scope"]
-        monkeypatch.setattr(gates, "jev_noul", lambda t, i: min(0.99, thr + 0.1))
+        monkeypatch.setattr(gates, "jev_noul", lambda t, i, **k: (min(0.99, thr + 0.1), {}))
         assert check_scope("junk query").fires is True
         rw = check_rewrite("anything")
         assert rw.fires is False

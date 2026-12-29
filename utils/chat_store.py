@@ -4,6 +4,10 @@
 # (same pattern as the shortlists store).  The client keeps a conversation
 # in memory; this store makes it survive reloads and devices.
 #
+# Conversations are USER-SCOPED: every row carries the session user that
+# created it, and all reads/writes filter by that user — a guest never
+# sees the owner's history (and vice versa).
+#
 # Messages hold the RAW markdown deliverable plus the pipeline logs — the
 # rendered payload (answer pills, segments, sources) is recomputed on load
 # so old conversations always render with the current code.
@@ -32,6 +36,7 @@ def _connect() -> sqlite3.Connection:
         """
         CREATE TABLE IF NOT EXISTS conversations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL DEFAULT '',
             title TEXT NOT NULL,
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL
@@ -51,18 +56,34 @@ def _connect() -> sqlite3.Connection:
             ON messages (conversation_id, id);
         """
     )
+    # Migration: pre-user-scoping databases get the column added; existing
+    # rows keep user='' until assign_orphans() claims them (server startup).
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(conversations)")}
+    if "user" not in cols:
+        conn.execute(
+            "ALTER TABLE conversations ADD COLUMN user TEXT NOT NULL DEFAULT ''")
     return conn
+
+
+def assign_orphans(user: str) -> int:
+    """Claim pre-isolation conversations (user='') for `user`. Idempotent.
+    Returns the number of rows claimed."""
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE conversations SET user = ? WHERE user = ''", (user,))
+        return cur.rowcount
 
 
 # ------------------------------------------------------------------ #
 # Writes                                                              #
 # ------------------------------------------------------------------ #
-def create_conversation(title: str) -> int:
+def create_conversation(title: str, user: str = "") -> int:
     now = time.time()
     with _connect() as conn:
         cur = conn.execute(
-            "INSERT INTO conversations (title, created_at, updated_at) VALUES (?, ?, ?)",
-            (title[:80], now, now),
+            "INSERT INTO conversations (user, title, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?)",
+            (user, title[:80], now, now),
         )
         return cur.lastrowid
 
@@ -88,13 +109,14 @@ def add_message(conversation_id: int, role: str, content: str,
 # ------------------------------------------------------------------ #
 # Reads                                                               #
 # ------------------------------------------------------------------ #
-def list_conversations(limit: int = 50) -> list[dict]:
+def list_conversations(user: str = "", limit: int = 50) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT c.id, c.title, c.updated_at, "
             "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) "
-            "FROM conversations c ORDER BY c.updated_at DESC LIMIT ?",
-            (limit,),
+            "FROM conversations c WHERE c.user = ?"
+            " ORDER BY c.updated_at DESC LIMIT ?",
+            (user, limit),
         ).fetchall()
     return [
         {"id": r[0], "title": r[1], "updated_at": r[2], "message_count": r[3]}
@@ -102,11 +124,12 @@ def list_conversations(limit: int = 50) -> list[dict]:
     ]
 
 
-def get_conversation(conversation_id: int) -> dict | None:
+def get_conversation(conversation_id: int, user: str = "") -> dict | None:
     with _connect() as conn:
         row = conn.execute(
-            "SELECT id, title, created_at FROM conversations WHERE id = ?",
-            (conversation_id,),
+            "SELECT id, title, created_at FROM conversations"
+            " WHERE id = ? AND user = ?",
+            (conversation_id, user),
         ).fetchone()
         if not row:
             return None
@@ -132,9 +155,10 @@ def get_conversation(conversation_id: int) -> dict | None:
     }
 
 
-def delete_conversation(conversation_id: int) -> bool:
+def delete_conversation(conversation_id: int, user: str = "") -> bool:
     with _connect() as conn:
         cur = conn.execute(
-            "DELETE FROM conversations WHERE id = ?", (conversation_id,)
+            "DELETE FROM conversations WHERE id = ? AND user = ?",
+            (conversation_id, user),
         )
         return cur.rowcount > 0
