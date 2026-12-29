@@ -43,6 +43,7 @@ from agents import gates                                  # noqa: E402
 import utils.chat_store as chat_store                     # noqa: E402
 import utils.pipeline_log as pipeline_log                 # noqa: E402
 import utils.telemetry as telemetry                       # noqa: E402
+import tools.shortlist as shortlist_store            # noqa: E402
 from utils.pipeline_log import LogEntry                   # noqa: E402
 
 # ------------------------------------------------------------------ #
@@ -58,6 +59,12 @@ GUEST_USER = os.getenv("GUEST_USER", "").strip()
 GUEST_PASSWORD = os.getenv("GUEST_PASSWORD", "").strip()
 SESSION_SECRET = os.getenv("SESSION_SECRET", "").strip() or secrets.token_hex(32)
 SESSION_MAX_AGE = 7 * 24 * 3600          # 7 days
+
+# One-time migration: conversations and shortlists created before user
+# isolation belong to the owner.  Idempotent — no-ops on later restarts.
+_LEGACY_OWNER = QA_USER or "local"
+chat_store.assign_orphans(_LEGACY_OWNER)
+shortlist_store.assign_orphans(_LEGACY_OWNER)
 _COOKIE = "orikta_session"
 
 
@@ -292,12 +299,12 @@ def logout(response: Response):
 
 @app.get("/api/conversations")
 def conversations(user: str = Depends(require_auth)):
-    return {"conversations": chat_store.list_conversations()}
+    return {"conversations": chat_store.list_conversations(user)}
 
 
 @app.get("/api/conversations/{conversation_id}")
 def conversation(conversation_id: int, user: str = Depends(require_auth)):
-    conv = chat_store.get_conversation(conversation_id)
+    conv = chat_store.get_conversation(conversation_id, user)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
     out = []
@@ -313,7 +320,7 @@ def conversation(conversation_id: int, user: str = Depends(require_auth)):
 
 @app.delete("/api/conversations/{conversation_id}")
 def delete_conversation(conversation_id: int, user: str = Depends(require_auth)):
-    if not chat_store.delete_conversation(conversation_id):
+    if not chat_store.delete_conversation(conversation_id, user):
         raise HTTPException(status_code=404, detail="Conversation not found")
     return {"ok": True}
 
@@ -358,7 +365,7 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
             # conversation bookkeeping — create on first message
             conv_id = body.conversation_id
             if conv_id is None:
-                conv_id = chat_store.create_conversation(message)
+                conv_id = chat_store.create_conversation(message, user)
             chat_store.add_message(conv_id, "user", message)
             try:
                 # ---- follow-ups: resolve references into a standalone question ----
