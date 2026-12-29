@@ -821,5 +821,23 @@
         }
       }
     }
+  },
+  {
+    "id": "identity-french",
+    "query": "bonjour qui es-tu ?",
+    "expect": {
+      "terminal": "final_answer",
+      "language": "fr",
+      "no_tools": true
+    }
+  },
+  {
+    "id": "identity-english",
+    "query": "What can you do?",
+    "expect": {
+      "terminal": "final_answer",
+      "language": "en",
+      "no_tools": true
+    }
   }
 ]

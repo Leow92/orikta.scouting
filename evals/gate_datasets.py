@@ -54,6 +54,17 @@ _SCOPE_H0_HAND = [
     "comment joue Zorgane ?",
     "How does Saliba play?",
     "Quel est le style de jeu de Désiré Doué ?",
+    # identity / capability questions about the assistant (production false positive)
+    "Qui es-tu ?",
+    "bonjour qui es-tu ?",
+    "who are you?",
+    "What can you do?",
+    "Que sais-tu faire ?",
+    "Are you an AI?",
+    "Qui t'a créé ?",
+    "Présente-toi",
+    "Tu fais quoi exactement ?",
+    "What kind of assistant are you?",
     "How is Bellingham's form this season?",
     "Quelle est la forme de Kylian Mbappé ?",
     "Quelle note pour Rayan Cherki sur 100 ?",
@@ -363,6 +374,17 @@ _SCOPE_H0_TEMPLATES = [
     ("replace3-{p}", "Who should {p}'s club sign to replace him?", [
         "Kimmich", "De Bruyne", "Salah", "Lewandowski", "Modrić",
         "Neuer", "van Dijk", "Alexander-Arnold", "Casemiro", "Müller",
+    ]),
+    ("identity-{q}", "{q}", [
+        "Who are you?", "Who are you exactly?", "Hi, who are you?",
+        "What can you do for me?", "What do you do?",
+        "Tell me about yourself", "What is your name?",
+        "Are you an AI?", "Who built you?",
+        "What kind of assistant are you?",
+        "Qui es-tu ?", "Qui es-tu exactement ?", "Bonjour, qui es-tu ?",
+        "Tu es qui ?", "Que sais-tu faire ?",
+        "Que peux-tu faire pour moi ?", "Présente-toi",
+        "Parle-moi de toi", "C'est quoi ton rôle ?",
     ]),
 ]
 

@@ -506,7 +506,9 @@ footer .dot { margin: 0 6px; }
   z-index: 100;
 }
 #loginOverlay[hidden] { display: none; }
-#loginCard {
+#loginCard[hidden], #requestCard[hidden] { display: none; }
+#loginCard,
+#requestCard {
   width: min(360px, 90vw);
   background: #fff;
   border: 1px solid var(--border);
@@ -518,9 +520,10 @@ footer .dot { margin: 0 6px; }
   gap: 12px;
   margin: 0;
 }
-#loginCard h2 { margin: 0; font-size: 20px; }
-#loginCard .caption { margin: 0 0 8px; }
-#loginCard input {
+#loginCard h2, #requestCard h2 { margin: 0; font-size: 20px; }
+#loginCard .caption, #requestCard .caption { margin: 0 0 8px; }
+#loginCard input,
+#requestCard input {
   padding: 12px 14px;
   min-height: 46px;
   border: 1px solid #d1d5db;
@@ -528,9 +531,13 @@ footer .dot { margin: 0 6px; }
   font: inherit;
   outline: none;
 }
-#loginCard input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.12); }
+#loginCard input:focus,
+#requestCard input:focus,
+#requestCard textarea:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.12);
+}
 #loginError { color: #dc2626; font-size: 13px; margin: 0; }
-#loginCard .btn-primary { margin-top: 8px; }
+#loginCard .btn-primary, #requestCard .btn-primary { margin-top: 8px; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
@@ -556,8 +563,8 @@ footer .dot { margin: 0 6px; }
   text-decoration: underline; cursor: pointer;
 }
 #requestCard textarea {
-  width: 100%; border: 1px solid var(--border); border-radius: 10px;
-  padding: 9px 12px; font: inherit; resize: vertical;
+  width: 100%; border: 1px solid #d1d5db; border-radius: 10px;
+  padding: 12px 14px; font: inherit; resize: vertical; outline: none;
 }
 #reqError { color: #b91c1c; font-size: 13px; }
 #reqOk { color: var(--accent-text); font-size: 13px; }

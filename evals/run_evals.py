@@ -149,7 +149,8 @@ def _discover_stub_output(criteria: dict) -> str:
 # ---------------------------------------------------------------------------
 # Assertion engine
 # ---------------------------------------------------------------------------
-def _check_case(case: dict, calls: list, response: str, language: str) -> list[str]:
+def _check_case(case: dict, calls: list, response: str, language: str,
+                terminals: list | None = None) -> list[str]:
     """Return a list of failure reasons (empty = pass)."""
     failures = []
     expect = case["expect"]
@@ -191,6 +192,18 @@ def _check_case(case: dict, calls: list, response: str, language: str) -> list[s
     # 4. no tool calls for guardrail cases
     if expect.get("no_tools") and calls:
         failures.append(f"expected no tool calls, got {actual_actions}")
+
+    # 3b. terminal action — recorded by wrapping _validate_source_ids,
+    #     which the router calls exactly once per final_answer attempt.
+    #     Distinguishes "final_answer, no tools" (conversational) from
+    #     blocked / out_of_scope (also toolless, but wrong for identity
+    #     and guidance queries).
+    exp_terminal = expect.get("terminal")
+    if exp_terminal is not None:
+        got_terminals = list(terminals or [])
+        if got_terminals != [exp_terminal]:
+            failures.append(
+                f"terminal: expected [{exp_terminal!r}], got {got_terminals}")
 
     # 5. call args
     for action, spec in expect.get("calls", {}).items():
@@ -275,7 +288,14 @@ def run(filter_str: str | None = None) -> int:
 
     def _run_case(case: dict) -> tuple[list[str], float]:
         calls: list = []
+        terminals: list = []
         stubber = _make_recorder(calls)
+        from agents.router import _validate_source_ids as _orig_validate_source_ids
+
+        def _terminal_recorder(ids, available):
+            terminals.append("final_answer")
+            return _orig_validate_source_ids(ids, available)
+
         t0 = time.time()
         try:
             # The answer layer (post-loop narrative synthesis) is stubbed out:
@@ -288,10 +308,11 @@ def run(filter_str: str | None = None) -> int:
                  patch("agents.router.similar_players", side_effect=stubber("similar")), \
                 patch("agents.router.discover_players", side_effect=stubber("discover")), \
                 patch("agents.router.shortlist", side_effect=stubber("shortlist")), \
-                patch("agents.router.trend_players", side_effect=stubber("trend")):
+                patch("agents.router.trend_players", side_effect=stubber("trend")), \
+                patch("agents.router._validate_source_ids", side_effect=_terminal_recorder):
                 from agents.router import route_query
                 response, language = route_query(case["query"])
-            failures = _check_case(case, calls, response, language)
+            failures = _check_case(case, calls, response, language, terminals)
         except Exception as e:
             failures = [f"EXCEPTION: {str(e)[:120]}"]
         return failures, time.time() - t0
