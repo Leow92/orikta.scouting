@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>orikta.scouting — Scouting Chat</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 </head>
@@ -29,6 +32,7 @@
       </div>
       <div class="side-section">
         <button id="newChat" class="btn-secondary">New chat</button>
+        <a id="aboutLink" class="btn-secondary" href="/about.html">About orikta</a>
         <a id="adminLink" class="btn-secondary" href="/admin.html" hidden>Admin — telemetry</a>
       </div>
       <div class="side-section">
@@ -44,7 +48,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
         <div class="brand">
-          <h1>orikta.scouting</h1>
+          <h1>orikta<span>.scouting</span></h1>
           <p class="caption">Tactical scouting, analyse or compare any player(s).</p>
         </div>
       </header>
@@ -101,7 +105,7 @@
 
   <div id="loginOverlay" hidden>
     <form id="loginCard">
-      <h2>orikta.scouting</h2>
+      <h2>orikta<span>.scouting</span></h2>
       <p class="caption">Sign in to continue</p>
       <input id="loginUser" placeholder="User" autocomplete="username" required>
       <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" required>

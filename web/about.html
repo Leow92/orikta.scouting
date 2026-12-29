@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>orikta.scouting — About</title>
+<link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #ffffff; --bg-soft: #f7f7f4; --bg-deep: #0f1110;
+  --text: #0f1110; --soft: #3f4542; --muted: #75807b;
+  --line: #e8e8e3; --accent: #c2410c; --accent-text: #9a3412;
+  --accent-soft: #fff7ed;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.6 'Public Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+a { color: inherit; text-decoration: none; }
+
+/* ---------- top bar ---------- */
+.top { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,0.92);
+       backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between;
+             height: 60px; }
+.brand { font-weight: 800; font-size: 15.5px; letter-spacing: -0.01em; }
+.brand span { color: var(--accent); }
+.cta {
+  font: 600 13.5px/1 inherit; color: #fff; background: var(--text);
+  padding: 11px 20px; border-radius: 999px; display: inline-block;
+  transition: background .15s;
+}
+.cta:hover { background: var(--accent); }
+
+/* ---------- hero ---------- */
+.hero { padding: 96px 0 72px; border-bottom: 1px solid var(--line); }
+.eyebrow {
+  font: 700 11.5px/1 inherit; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-text); margin: 0 0 22px;
+}
+h1 {
+  font-size: clamp(38px, 7vw, 68px); line-height: 1.04; letter-spacing: -0.025em;
+  font-weight: 800; margin: 0 0 26px; max-width: 15ch;
+}
+h1 em { font-style: normal; color: var(--accent); }
+.hero p { font-size: 19px; color: var(--soft); max-width: 56ch; margin: 0 0 34px; }
+.arrow-link {
+  font: 700 15px/1 inherit; color: var(--accent-text);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.arrow-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- stats strip ---------- */
+.stats { border-bottom: 1px solid var(--line); background: var(--bg-soft); }
+.stats .wrap { display: grid; grid-template-columns: repeat(3, 1fr); }
+.stat { padding: 34px 28px; border-left: 1px solid var(--line); }
+.stat:first-child { border-left: none; padding-left: 0; }
+.stat .k { font: 700 11px/1 inherit; letter-spacing: 0.12em;
+           text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+.stat .v { font-size: clamp(30px, 4vw, 42px); font-weight: 800;
+           letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+/* ---------- sections ---------- */
+section { padding: 88px 0; border-bottom: 1px solid var(--line); }
+.sec-head { display: flex; align-items: baseline; gap: 20px; margin-bottom: 14px; }
+.sec-no { font: 700 13px/1 inherit; color: var(--accent); letter-spacing: 0.06em; }
+h2 { font-size: clamp(26px, 4vw, 38px); line-height: 1.1; letter-spacing: -0.02em;
+     font-weight: 800; margin: 0 0 14px; }
+.sec-sub { font-size: 17px; color: var(--soft); max-width: 62ch; margin: 0 0 44px; }
+
+/* ---------- capabilities grid ---------- */
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.tool {
+  padding: 26px 32px 26px 0; border-top: 1px solid var(--line);
+  display: flex; gap: 18px;
+}
+.tool:nth-child(odd) { padding-right: 48px; }
+.tool:nth-child(even) { padding-left: 48px; border-left: 1px solid var(--line); }
+.tool .no { font: 700 12.5px/1.9 inherit; color: var(--accent); }
+.tool b { display: block; font-size: 16.5px; margin-bottom: 3px; }
+.tool p { margin: 0; font-size: 14.5px; color: var(--muted); line-height: 1.55; }
+
+/* ---------- difference ladder ---------- */
+.ladder { background: var(--bg-soft); }
+.step {
+  display: grid; grid-template-columns: 90px 1fr; gap: 24px;
+  padding: 30px 0; border-top: 1px solid var(--line);
+}
+.step:first-of-type { border-top: none; }
+.step .no { font: 800 15px/1 inherit; color: var(--accent); padding-top: 6px; }
+.step .no small { color: var(--muted); font-weight: 600; }
+.step b { display: block; font-size: 20px; letter-spacing: -0.01em; margin-bottom: 5px; }
+.step p { margin: 0; font-size: 15.5px; color: var(--soft); max-width: 66ch; }
+
+/* ---------- benchmark ---------- */
+.fixture {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 22px 4px; border-top: 1px solid var(--line);
+}
+.fixture:last-of-type { border-bottom: 1px solid var(--line); }
+.fixture .teams { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+.fixture .teams span { color: var(--accent); }
+.fixture .badge {
+  font: 700 11px/1 inherit; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; white-space: nowrap;
+}
+.method { margin-top: 26px; font-size: 14px; color: var(--muted);
+          max-width: 72ch; padding-left: 16px; border-left: 3px solid var(--accent); }
+
+/* ---------- tech ---------- */
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill { border: 1px solid var(--line); border-radius: 999px; padding: 9px 18px;
+        font: 600 13.5px/1 inherit; color: var(--soft); background: var(--bg-soft); }
+
+/* ---------- footer ---------- */
+/* ---------- landscape table ---------- */
+.compare-table { border-top: 1px solid var(--line); }
+.ct-row {
+  display: grid; grid-template-columns: 2.1fr 1fr 1.1fr 1.3fr 1.1fr;
+  gap: 12px; align-items: center; padding: 16px 4px;
+  border-bottom: 1px solid var(--line); font-size: 14px; color: var(--soft);
+}
+.ct-row.ct-head {
+  font: 700 11px/1.3 inherit; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); border-bottom: 1px solid var(--line);
+}
+.ct-row b { display: block; font-size: 15px; color: var(--text); }
+.ct-row small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.ct-row.ct-us {
+  background: var(--accent-soft); border: 1px solid var(--accent-border);
+  border-radius: 10px; margin: 10px -4px 0; padding: 16px 12px;
+}
+.ct-row.ct-us b { color: var(--accent-text); }
+.ct-row.ct-us div { color: var(--accent-text); font-weight: 600; }
+@media (max-width: 760px) {
+  .ct-row { grid-template-columns: 1.4fr 1fr 1fr; }
+  .ct-row > div:nth-child(4), .ct-row > div:nth-child(5) { display: none; }
+  .ct-row.ct-head > div:nth-child(4), .ct-row.ct-head > div:nth-child(5) { display: none; }
+}
+
+footer { padding: 44px 0 64px; color: var(--muted); font-size: 13.5px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  .stats .wrap { grid-template-columns: 1fr; }
+  .stat { border-left: none; border-top: 1px solid var(--line); padding-left: 0; }
+  .stat:first-child { border-top: none; }
+  .tools { grid-template-columns: 1fr; }
+  .tool:nth-child(even) { padding-left: 0; border-left: none; }
+  .tool:nth-child(odd) { padding-right: 0; }
+  .step { grid-template-columns: 56px 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="/">orikta<span>.scouting</span></a>
+    <a class="cta" href="/">Open the app</a>
+  </div>
+</div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Football scouting · AI-native</p>
+    <h1>Scouting answers, <em>grounded in data.</em></h1>
+    <p>orikta.scouting answers scouting questions in natural language —
+    every claim traceable to live match data, not to a model's memory.</p>
+    <a class="arrow-link" href="/">Ask your first question &rarr;</a>
+  </div>
+</div>
+
+<!-- LIVE NUMBERS -->
+<div class="stats">
+  <div class="wrap">
+    <div class="stat"><div class="k">Queries served</div><div class="v" id="stQueries">—</div></div>
+    <div class="stat"><div class="k">Avg. answer time</div><div class="v" id="stLatency">—</div></div>
+    <div class="stat"><div class="k">Days in production</div><div class="v" id="stDays">—</div></div>
+  </div>
+</div>
+
+<!-- CAPABILITIES -->
+<section>
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-no">01</span>
+      <p class="eyebrow" style="margin:0">Capabilities</p></div>
+    <h2>Seven tools. One team.</h2>
+    <p class="sec-sub">Your question is planned, decomposed and routed to the
+    right tool. The model orchestrates; the data answers.</p>
+    <div class="tools">
+      <div class="tool"><span class="no">01</span><div>
+        <b>Analyze</b><p>The full dossier on one player: per-90 stats, percentile
+        grades, role fit, and a recruitment verdict.</p></div></div>
+      <div class="tool"><span class="no">02</span><div>
+        <b>Compare</b><p>Head-to-head between two players, on the metrics that
+        matter for their profile.</p></div></div>
+      <div class="tool"><span class="no">03</span><div>
+        <b>Grade</b><p>Deterministic /100 grade with a per-position breakdown —
+        same input, same number, every time.</p></div></div>
+      <div class="tool"><span class="no">04</span><div>
+        <b>Discover</b><p>Ranked shortlists by position, age, league, club or
+        nationality — pulled from data, not memory.</p></div></div>
+      <div class="tool"><span class="no">05</span><div>
+        <b>Similar</b><p>Statistically similar players — replacements for an
+        injured or departing player.</p></div></div>
+      <div class="tool"><span class="no">06</span><div>
+        <b>Trend</b><p>Multi-season evolution: is a player improving,
+        plateauing, or declining?</p></div></div>
+      <div class="tool"><span class="no">07</span><div>
+        <b>Shortlists</b><p>Save players across conversations and pick the
+        analysis back up later.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- DIFFERENCE -->
+<section class="ladder">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-no">02</span>
+      <p class="eyebrow" style="margin:0">The difference</p></div>
+    <h2>Why not just use ChatGPT?</h2>
+    <p class="sec-sub">General assistants answer scouting questions from
+    training memory — stale, unverifiable, and confident anyway.</p>
+    <div class="step"><div class="no">01<small> /04</small></div><div>
+      <b>An agent, not a wrapper.</b>
+      <p>The question is planned and routed to purpose-built tools that query
+      live API-football data. The model orchestrates; the data answers.</p></div></div>
+    <div class="step"><div class="no">02<small> /04</small></div><div>
+      <b>Calibrated scope control.</b>
+      <p>Two statistical gates — EVT-calibrated, false-alarm-budgeted — decide
+      what deserves the pipeline. Measured decisions, not vibes.</p></div></div>
+    <div class="step"><div class="no">03<small> /04</small></div><div>
+      <b>Deterministic grading.</b>
+      <p>The /100 grade is computed, not generated. Reproducible and
+      explainable — same input, same number, every time.</p></div></div>
+    <div class="step"><div class="no">04<small> /04</small></div><div>
+      <b>Provenance on every answer.</b>
+      <p>Which endpoints, which seasons, which numbers — every claim carries
+      its sources.</p></div></div>
+  </div>
+</section>
+
+<!-- LANDSCAPE -->
+<section>
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-no">03</span>
+      <p class="eyebrow" style="margin:0">The landscape</p></div>
+    <h2>The missing quadrant.</h2>
+    <p class="sec-sub">Scouting tools today sit in two camps: professional
+    data platforms that have the numbers but no conversation, and general
+    AI assistants that talk but don't know today's numbers.</p>
+    <div class="compare-table">
+      <div class="ct-row ct-head">
+        <div></div><div>Natural language</div><div>Live data</div>
+        <div>Deterministic grades</div><div>Access</div>
+      </div>
+      <div class="ct-row">
+        <div><b>General AI assistants</b><small>ChatGPT, Claude, Le Chat</small></div>
+        <div>✓</div><div>— stale memory</div><div>—</div>
+        <div>~€20/mo</div>
+      </div>
+      <div class="ct-row">
+        <div><b>Pro data platforms</b><small>Wyscout, Opta, Instat</small></div>
+        <div>— filters &amp; dashboards</div><div>✓</div><div>— raw data, you analyze</div>
+        <div>B2B club subscriptions</div>
+      </div>
+      <div class="ct-row">
+        <div><b>Transfermarkt</b><small>community database</small></div>
+        <div>—</div><div>partial</div><div>—</div>
+        <div>free</div>
+      </div>
+      <div class="ct-row ct-us">
+        <div><b>orikta.scouting</b><small>agentic pipeline on live data</small></div>
+        <div>✓</div><div>✓ API-football</div><div>✓ reproducible</div>
+        <div>ask a question</div>
+      </div>
+    </div>
+    <p class="sec-sub" style="margin:34px 0 0">Wyscout gives you the data.
+    ChatGPT gives you the conversation. <b>orikta gives you both.</b></p>
+  </div>
+</section>
+
+<!-- BENCHMARK -->
+<section>
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-no">04</span>
+      <p class="eyebrow" style="margin:0">Benchmark v1</p></div>
+    <h2>Measured, not marketed.</h2>
+    <p class="sec-sub">17 representative scouting questions, run the same
+    day against ChatGPT, Claude, Gemini, Mistral Le Chat, and orikta —
+    graded against API-football as ground truth. Published here in full,
+    including where we lose.</p>
+    <div class="fixture">
+      <div class="teams"><span>orikta</span> vs ChatGPT <small style="color:var(--muted);font-weight:400">· from memory</small></div>
+      <div class="badge">Scheduled</div>
+    </div>
+    <div class="fixture">
+      <div class="teams"><span>orikta</span> vs Claude <small style="color:var(--muted);font-weight:400">· from memory</small></div>
+      <div class="badge">Scheduled</div>
+    </div>
+    <div class="fixture">
+      <div class="teams"><span>orikta</span> vs Gemini <small style="color:var(--muted);font-weight:400">· grounded in Google Search</small></div>
+      <div class="badge">Scheduled</div>
+    </div>
+    <div class="fixture">
+      <div class="teams"><span>orikta</span> vs Mistral Le Chat <small style="color:var(--muted);font-weight:400">· from memory — orikta's own router model</small></div>
+      <div class="badge">Scheduled</div>
+    </div>
+    <p class="method">Methodology: identical questions, same day; answers
+    graded on factual accuracy against live API-football data.
+    General-knowledge questions are explicitly out of scope — that is not
+    the job.</p>
+  </div>
+</section>
+
+<!-- TECH -->
+<section>
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-no">05</span>
+      <p class="eyebrow" style="margin:0">Under the hood</p></div>
+    <h2>Built like it matters.</h2>
+    <div class="pills">
+      <span class="pill">FastAPI</span>
+      <span class="pill">Agentic router · Mistral</span>
+      <span class="pill">Jev Noul gates · cfar-calibrated</span>
+      <span class="pill">API-football data</span>
+      <span class="pill">Deterministic grading engine</span>
+      <span class="pill">SQLite</span>
+      <span class="pill">nginx</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>orikta.scouting — data via API-football.</span>
+    <span>Grades and verdicts are decision support, not financial advice.</span>
+  </div>
+</footer>
+
+<script>
+const ease = t => 1 - Math.pow(1 - t, 3);
+function countUp(el, target, decimals = 0, suffix = "") {
+  const t0 = performance.now(), dur = 900;
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur);
+    el.textContent = (target * ease(p)).toFixed(decimals) + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+fetch("/api/about/stats").then(r => r.json()).then(s => {
+  countUp(document.getElementById("stQueries"), s.queries_served);
+  countUp(document.getElementById("stLatency"), s.avg_latency_ms / 1000, 1, "s");
+  countUp(document.getElementById("stDays"), s.days_in_production);
+}).catch(() => {});
+</script>
+</body>
+</html>

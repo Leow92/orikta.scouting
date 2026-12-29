@@ -425,6 +425,13 @@ def admin_telemetry(days: int = 7, user: str = Depends(require_auth)):
     return telemetry.aggregates(days)
 
 
+@app.get("/api/about/stats")
+def about_stats():
+    """Public, non-sensitive aggregates for the /about page.
+    No auth: counts and latency only — no users, no texts, no tokens."""
+    return telemetry.public_stats()
+
+
 def _sse(event: dict) -> str:
     return f"data: {json.dumps(event)}\n\n"
 

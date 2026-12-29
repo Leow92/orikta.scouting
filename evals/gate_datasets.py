@@ -65,6 +65,16 @@ _SCOPE_H0_HAND = [
     "Présente-toi",
     "Tu fais quoi exactement ?",
     "What kind of assistant are you?",
+    # current-season stat counts (production false positive, benchmark v2 sweep)
+    "How many goals has Erling Haaland scored in the Premier League this season?",
+    "How many assists does Bukayo Saka have in the Premier League this season?",
+    "How many appearances has Lamine Yamal made in La Liga this season?",
+    "Combien de buts Kylian Mbappé a-t-il marqués en Liga cette saison ?",
+    # club affiliation of a named player (production false positive, benchmark v2 sweep)
+    "Which club does Kevin De Bruyne currently play for?",
+    "Which club does Marcus Rashford currently play for?",
+    "Which club does Trent Alexander-Arnold currently play for?",
+    "Pour quel club joue Désiré Doué actuellement ?",
     "How is Bellingham's form this season?",
     "Quelle est la forme de Kylian Mbappé ?",
     "Quelle note pour Rayan Cherki sur 100 ?",
@@ -385,6 +395,31 @@ _SCOPE_H0_TEMPLATES = [
         "Tu es qui ?", "Que sais-tu faire ?",
         "Que peux-tu faire pour moi ?", "Présente-toi",
         "Parle-moi de toi", "C'est quoi ton rôle ?",
+    ]),
+    ("statcount-goals-{p}", "How many goals has {p} scored in the Premier League this season?", [
+        "Erling Haaland", "Mohamed Salah", "Cole Palmer", "Alexander Isak",
+        "Ollie Watkins", "Bukayo Saka", "Son Heung-Min", "Phil Foden",
+    ]),
+    ("statcount-assists-{p}", "How many assists does {p} have in La Liga this season?", [
+        "Lamine Yamal", "Vinicius Junior", "Nico Williams", "Pedri",
+        "Raphinha", "Luka Modrić", "Federico Valverde", "Dani Olmo",
+    ]),
+    ("statcount-apps-{p}", "How many appearances has {p} made in Serie A this season?", [
+        "Victor Osimhen", "Lautaro Martínez", "Paulo Dybala",
+        "Nicolò Barella", "Sandro Tonali", "Gianluigi Donnarumma",
+    ]),
+    ("fr-statcount-{p}", "Combien de buts {p} a-t-il marqués en Ligue 1 cette saison ?", [
+        "Kylian Mbappé", "Ousmane Dembélé", "Bradley Barcola",
+        "Désiré Doué", "Amine Gouiri", "Jonathan David",
+    ]),
+    ("club-affil-{p}", "Which club does {p} currently play for?", [
+        "Kevin De Bruyne", "Marcus Rashford", "Trent Alexander-Arnold",
+        "Jude Bellingham", "Florian Wirtz", "Johan Manzambi",
+        "Erling Haaland", "Cole Palmer",
+    ]),
+    ("fr-club-affil-{p}", "Pour quel club joue {p} actuellement ?", [
+        "Kylian Mbappé", "Ousmane Dembélé", "Rayan Cherki",
+        "Bradley Barcola", "Amine Gouiri", "Warren Zaïre-Emery",
     ]),
 ]
 
