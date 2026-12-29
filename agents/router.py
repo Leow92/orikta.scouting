@@ -28,7 +28,7 @@ from utils.llm_client import (llm_route, llm_chat, llm_chat_stream,
 from utils.traces import Trace
 import utils.pipeline_log as pipeline_log
 
-_ROUTER_SYSTEM = render("router_v0.5.j2")
+_ROUTER_SYSTEM = render("router_v0.6.j2")
 
 MAX_TURNS = 6            # orchestrator LLM turns per query
 MAX_TOOL_CALLS = 4       # tool executions per query

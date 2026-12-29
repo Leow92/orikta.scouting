@@ -50,6 +50,10 @@ _SCOPE_H0_HAND = [
     "Quelle est la note de Rayan Cherki ?",
     # current form (production false positives)
     "what is the form of Cole Palmer ?",
+    # playing-style questions (production false positive)
+    "comment joue Zorgane ?",
+    "How does Saliba play?",
+    "Quel est le style de jeu de Désiré Doué ?",
     "How is Bellingham's form this season?",
     "Quelle est la forme de Kylian Mbappé ?",
     "Quelle note pour Rayan Cherki sur 100 ?",
@@ -162,6 +166,18 @@ _SCOPE_H0_TEMPLATES = [
     ("fr-forme-{p}", "Quelle est la forme de {p} ?", [
         "Kylian Mbappé", "Rayan Cherki", "Cole Palmer", "Jude Bellingham",
         "William Saliba", "Lamine Yamal",
+    ]),
+    ("how-plays-{p}", "How does {p} play?", [
+        "William Saliba", "Jude Bellingham", "Cole Palmer", "Rayan Cherki",
+        "Eduardo Camavinga", "Lamine Yamal", "Declan Rice", "Phil Foden",
+    ]),
+    ("comment-joue-{p}", "Comment joue {p} ?", [
+        "Zorgane", "Rayan Cherki", "Kylian Mbappé", "William Saliba",
+        "Jude Bellingham", "Lamine Yamal",
+    ]),
+    ("style-{p}", "What is {p}'s playing style?", [
+        "Cole Palmer", "Jude Bellingham", "Erling Haaland", "Rodri",
+        "Vinicius Junior", "Pedri",
     ]),
 
     ("discover-{pos}-ligue1", "Find the best young {pos} in Ligue 1", [

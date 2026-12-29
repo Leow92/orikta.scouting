@@ -43,6 +43,7 @@ from agents import gates                                  # noqa: E402
 import utils.chat_store as chat_store                     # noqa: E402
 import utils.pipeline_log as pipeline_log                 # noqa: E402
 import utils.telemetry as telemetry                       # noqa: E402
+import utils.guardrails as guardrails                     # noqa: E402
 import tools.shortlist as shortlist_store            # noqa: E402
 from utils.pipeline_log import LogEntry                   # noqa: E402
 
@@ -232,6 +233,48 @@ async def require_auth(request: Request) -> str:
     return user
 
 
+def _client_ip(request: Request) -> str:
+    """Real client IP — first X-Forwarded-For hop behind nginx."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _optional_user(request: Request) -> str | None:
+    """Session user or None — the anonymous trial path relies on this."""
+    if not _auth_enabled():
+        return "local"
+    return _token_valid(request.cookies.get(_COOKIE))
+
+
+# Pure conversational filler (greetings, thanks) — every word must be in
+# the lexicon; anything else is a real query and enters the pipeline.
+_FILLER_WORDS = {
+    "ok", "okay", "merci", "thanks", "thank", "you", "thx", "cool", "super",
+    "parfait", "perfect", "great", "nice", "awesome", "top", "genial",
+    "génial", "hello", "hi", "hey", "salut", "bonjour", "bonsoir", "yo",
+    "got", "it", "understood", "compris", "bien", "noted", "good", "bye",
+    "au revoir", "ciao",
+}
+
+
+def _is_pure_filler(message: str) -> bool:
+    words = [w for w in re.split(r"[\s,.!?;:]+", (message or "").lower()) if w]
+    return bool(words) and len(words) <= 5 and all(w in _FILLER_WORDS for w in words)
+
+
+def _filler_reply(message: str) -> str:
+    q = (message or "").lower()
+    fr = any(s in q for s in ("merci", "salut", "bonjour", "bonsoir", "cool",
+                              "super", "parfait", "génial", "genial", "compris"))
+    if fr:
+        return ("Avec plaisir ! Posez-moi une question sur un joueur — "
+                "analyse, comparaison, découverte, tendance.")
+    return ("You're welcome! Ask me anything about players — analyze, "
+            "compare, discover, trends.")
+
+
 # ------------------------------------------------------------------ #
 # API                                                                 #
 # ------------------------------------------------------------------ #
@@ -279,6 +322,8 @@ def login(body: LoginBody, request: Request, response: Response):
         return {"ok": True, "user": body.user or "local"}
     canonical = _check_credentials(body.user, body.password)
     if canonical is None:
+        guardrails.logger.warning("[auth] failed login user=%r ip=%s",
+                                  body.user, _client_ip(request))
         raise HTTPException(status_code=401, detail="Invalid credentials")
     response.set_cookie(_COOKIE, _make_token(canonical), max_age=SESSION_MAX_AGE,
                         httponly=True, samesite="lax", secure=secure)
@@ -330,6 +375,48 @@ def health():
     return {"ok": True}
 
 
+class AccessRequestBody(BaseModel):
+    name: str
+    email: str
+    message: str = ""
+
+
+@app.post("/api/access-request")
+def access_request(body: AccessRequestBody, request: Request):
+    """Visitor wants an account — queued for the owner (admin dashboard)."""
+    ip = _client_ip(request)
+    if not guardrails.allow_burst(f"access:{ip}", limit=5, window=3600):
+        guardrails.logger.warning("[guard] 429 access-request spam ip=%s", ip)
+        raise HTTPException(status_code=429, detail="Too many requests")
+    error = guardrails.valid_access_request(body.name, body.email,
+                                            body.message)
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+    rid = guardrails.record_access_request(body.name, body.email,
+                                            body.message, ip)
+    if rid is None:
+        raise HTTPException(status_code=500, detail="Could not store request")
+    return {"ok": True, "id": rid}
+
+
+@app.get("/api/admin/access-requests")
+def admin_access_requests(user: str = Depends(require_auth)):
+    """Access-request queue. OWNER-ONLY."""
+    if _auth_enabled() and user != QA_USER:
+        raise HTTPException(status_code=403, detail="Owner account required")
+    return {"requests": guardrails.list_access_requests()}
+
+
+@app.delete("/api/admin/access-requests/{request_id}")
+def admin_delete_access_request(request_id: int,
+                                user: str = Depends(require_auth)):
+    if _auth_enabled() and user != QA_USER:
+        raise HTTPException(status_code=403, detail="Owner account required")
+    if not guardrails.delete_access_request(request_id):
+        raise HTTPException(status_code=404, detail="Request not found")
+    return {"ok": True}
+
+
 @app.get("/api/admin/telemetry")
 def admin_telemetry(days: int = 7, user: str = Depends(require_auth)):
     """Usage aggregates for the owner dashboard. OWNER-ONLY — guests get 403."""
@@ -343,11 +430,36 @@ def _sse(event: dict) -> str:
 
 
 @app.post("/api/chat")
-def chat(body: ChatBody, user: str = Depends(require_auth)):
-    """Run the scouting pipeline, streaming live progress over SSE."""
+def chat(body: ChatBody, request: Request,
+         user: str | None = Depends(_optional_user)):
+    """Run the scouting pipeline, streaming live progress over SSE.
+
+    Unauthenticated visitors get the anonymous trial: ANON_DAILY_LIMIT
+    queries/day per IP, ephemeral (no conversation is stored)."""
     message = (body.message or "").strip()
     if not message:
         raise HTTPException(status_code=400, detail="Empty message")
+
+    # ---- deterministic guardrails — cheapest checks first ----
+    ok, n = guardrails.check_length(message)
+    if not ok:
+        guardrails.logger.warning("[guard] 413 length=%d ip=%s", n,
+                                  _client_ip(request))
+        raise HTTPException(
+            status_code=413,
+            detail=f"Message too long ({n} chars; max "
+                   f"{guardrails.MAX_MESSAGE_CHARS})")
+    ip = _client_ip(request)
+    identity = user or f"ip:{ip}"
+    if not guardrails.allow_burst(identity):
+        guardrails.logger.warning("[guard] 429 burst identity=%s", identity)
+        raise HTTPException(status_code=429, detail="Too many requests")
+    if user is None:
+        if not guardrails.consume_anon(ip):
+            guardrails.logger.warning("[guard] 429 trial-exhausted ip=%s", ip)
+            raise HTTPException(
+                status_code=429,
+                detail="Trial exhausted — log in or request access")
 
     def stream():
         q: queue.Queue = queue.Queue()
@@ -359,15 +471,40 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
         pipeline_log.set_ui_callback(on_log)
 
         def worker():
-            telemetry.set_current_user(user)
+            telemetry.set_current_user(user or "anon")
             t_start = time.time()
             gates_fired: list[str] = []
-            # conversation bookkeeping — create on first message
-            conv_id = body.conversation_id
-            if conv_id is None:
-                conv_id = chat_store.create_conversation(message, user)
-            chat_store.add_message(conv_id, "user", message)
+            # conversation bookkeeping — create on first message.
+            # Anonymous trial chats are ephemeral: nothing is stored.
+            conv_id = body.conversation_id if user else None
+            if user:
+                if conv_id is None:
+                    conv_id = chat_store.create_conversation(message, user)
+                chat_store.add_message(conv_id, "user", message)
             try:
+                # ---- pure filler (greetings, thanks): canned reply, no pipeline ----
+                if _is_pure_filler(message):
+                    pipeline_log.log("[filler] conversational filler — canned reply")
+                    t0 = time.time()
+                    response_md = _filler_reply(message)
+                    payload = _render_payload(
+                        response_md, pipeline_log.get_logs(),
+                        time.time() - t0, "full", None,
+                    )
+                    if user:
+                        chat_store.add_message(
+                            conv_id, "assistant", response_md,
+                            elapsed=payload["elapsed"], mode=payload["mode"],
+                            logs=payload["logs"],
+                        )
+                    payload["type"] = "result"
+                    payload["conversation_id"] = conv_id
+                    telemetry.record_query(
+                        message, gates_fired="", exit_reason="filler",
+                        total_latency_ms=(time.time() - t_start) * 1000)
+                    q.put(("result", payload))
+                    return
+
                 # ---- follow-ups: resolve references into a standalone question ----
                 # gate: a standalone follow-up skips the rewriter LLM call
                 query = message
@@ -400,11 +537,12 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                         response_md, pipeline_log.get_logs(),
                         time.time() - t0, "full", rewritten,
                     )
-                    chat_store.add_message(
-                        conv_id, "assistant", response_md,
-                        elapsed=payload["elapsed"], mode=payload["mode"],
-                        logs=payload["logs"],
-                    )
+                    if user:
+                        chat_store.add_message(
+                            conv_id, "assistant", response_md,
+                            elapsed=payload["elapsed"], mode=payload["mode"],
+                            logs=payload["logs"],
+                        )
                     payload["type"] = "result"
                     payload["conversation_id"] = conv_id
                     telemetry.record_query(
@@ -423,11 +561,12 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                     time.time() - t0,
                     "fast" if body.fast_preview else "full", rewritten,
                 )
-                chat_store.add_message(
-                    conv_id, "assistant", response_md,
-                    elapsed=payload["elapsed"], mode=payload["mode"],
-                    logs=payload["logs"],
-                )
+                if user:
+                    chat_store.add_message(
+                        conv_id, "assistant", response_md,
+                        elapsed=payload["elapsed"], mode=payload["mode"],
+                        logs=payload["logs"],
+                    )
                 payload["type"] = "result"
                 payload["conversation_id"] = conv_id
                 telemetry.record_query(
@@ -437,7 +576,8 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                 q.put(("result", payload))
             except Exception as e:  # noqa: BLE001 — surface any pipeline crash
                 err = f"⚠️ Error: {e}"
-                chat_store.add_message(conv_id, "assistant", err)
+                if user:
+                    chat_store.add_message(conv_id, "assistant", err)
                 telemetry.record_query(
                     query, gates_fired=",".join(gates_fired),
                     exit_reason="error",

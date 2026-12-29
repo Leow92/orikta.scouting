@@ -11,6 +11,7 @@
 // State                                                               //
 // ------------------------------------------------------------------ //
 const state = {
+  anon: false,
   messages: [],                       // {role, content(raw), elapsed, mode, logs}
   conversationId: null,
   busy: false,
@@ -71,10 +72,22 @@ function showLogin() {
   $("loginUser").focus();
 }
 
+function enterTrial() {
+  state.anon = true;
+  $("trialBanner").hidden = false;
+  $("chatHistory").innerHTML =
+    '<p class="muted">Sign in to keep your history.</p>';
+}
+
+function leaveTrial() {
+  state.anon = false;
+  $("trialBanner").hidden = true;
+}
+
 async function checkAuth() {
   try {
     const res = await fetch("/api/auth/check");
-    if (res.status === 401) { showLogin(); return false; }
+    if (res.status === 401) { enterTrial(); return false; }
     if (res.ok) {
       const d = await res.json();
       const adminLink = document.getElementById("adminLink");
@@ -100,6 +113,7 @@ async function handleLogin(ev) {
   if (res.ok) {
     $("loginOverlay").hidden = true;
     $("loginPass").value = "";
+    leaveTrial();
     refreshHistory();
   } else {
     $("loginError").hidden = false;
@@ -120,8 +134,9 @@ function timeAgo(ts) {
 
 async function refreshHistory() {
   try {
+    if (state.anon) return;
     const res = await fetch("/api/conversations");
-    if (res.status === 401) { showLogin(); return; }
+    if (res.status === 401) { if (!state.anon) showLogin(); return; }
     if (!res.ok) return;
     const data = await res.json();
     const box = $("chatHistory");
@@ -385,6 +400,14 @@ async function send(text) {
       }),
     });
     if (res.status === 401) { showLogin(); return; }
+    if (res.status === 413 || res.status === 429) {
+      const d = await res.json().catch(() => ({}));
+      renderError(status, d.detail || "Request rejected");
+      if (res.status === 429 && String(d.detail || "").includes("Trial")) {
+        showLogin();
+      }
+      return;
+    }
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -640,3 +663,48 @@ async function init() {
 }
 
 init();
+
+
+// ------------------------------------------------------------------ //
+// Trial banner + access request                                       //
+// ------------------------------------------------------------------ //
+$("trialSignin").addEventListener("click", showLogin);
+$("trialRequest").addEventListener("click", () => {
+  showLogin();
+  $("loginCard").hidden = true;
+  $("requestCard").hidden = false;
+});
+$("showRequest").addEventListener("click", () => {
+  $("loginCard").hidden = true;
+  $("requestCard").hidden = false;
+});
+$("backToLogin").addEventListener("click", () => {
+  $("requestCard").hidden = true;
+  $("loginCard").hidden = false;
+});
+$("continueTrial").addEventListener("click", () => {
+  $("loginOverlay").hidden = true;
+});
+
+$("requestCard").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("reqError").hidden = true;
+  $("reqOk").hidden = true;
+  const res = await fetch("/api/access-request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: $("reqName").value.trim(),
+      email: $("reqEmail").value.trim(),
+      message: $("reqMessage").value.trim(),
+    }),
+  });
+  if (res.ok) {
+    $("reqOk").hidden = false;
+    $("reqName").value = ""; $("reqEmail").value = ""; $("reqMessage").value = "";
+  } else {
+    const d = await res.json().catch(() => ({}));
+    $("reqError").textContent = d.detail || "Could not send request";
+    $("reqError").hidden = false;
+  }
+});
