@@ -46,6 +46,12 @@ _SCOPE_H0_HAND = [
     "Profile of Kobbie Mainoo",
     # grade-intent
     "What grade does Saliba get?",
+    "What is the grade of C. Palmer?",
+    "Quelle est la note de Rayan Cherki ?",
+    # current form (production false positives)
+    "what is the form of Cole Palmer ?",
+    "How is Bellingham's form this season?",
+    "Quelle est la forme de Kylian Mbappé ?",
     "Quelle note pour Rayan Cherki sur 100 ?",
     "How would Tchouaméni grade as a defensive midfielder?",
     "Rate Yamal out of 100",
@@ -141,6 +147,23 @@ _SCOPE_H0_TEMPLATES = [
         "William Saliba", "Dayot Upamecano", "Antonio Rüdiger", "Achraf Hakimi",
         "Joško Gvardiol", "Federico Valverde", "Eduardo Camavinga", "Ryan Gravenberch",
     ]),
+    ("grade-of-{p}", "What is the grade of {p}?", [
+        "C. Palmer", "William Saliba", "Jude Bellingham", "Lamine Yamal",
+        "Rayan Cherki", "Eduardo Camavinga", "Declan Rice", "Phil Foden",
+    ]),
+    ("fr-note-of-{p}", "Quelle est la note de {p} ?", [
+        "C. Palmer", "Rayan Cherki", "Kylian Mbappé", "William Saliba",
+        "Jude Bellingham", "Lamine Yamal",
+    ]),
+    ("form-of-{p}", "What is the form of {p}?", [
+        "Cole Palmer", "Jude Bellingham", "Kylian Mbappé", "William Saliba",
+        "Lamine Yamal", "Rayan Cherki", "Erling Haaland", "Phil Foden",
+    ]),
+    ("fr-forme-{p}", "Quelle est la forme de {p} ?", [
+        "Kylian Mbappé", "Rayan Cherki", "Cole Palmer", "Jude Bellingham",
+        "William Saliba", "Lamine Yamal",
+    ]),
+
     ("discover-{pos}-ligue1", "Find the best young {pos} in Ligue 1", [
         "center backs", "fullbacks", "defensive midfielders", "wingers",
         "strikers", "goalkeepers", "attacking midfielders",
