@@ -68,6 +68,7 @@ def rewrite_followup(query: str, history: list[dict] | None) -> str:
             language=_guess_language(query),
             model=REWRITER_MODEL,
             temperature=0,
+            kind="rewriter",
         ).strip().strip('"').strip()
         if not rewritten or rewritten.startswith("⚠️"):
             pipeline_log.log("[rewriter] Failed — using original query", level="warning")

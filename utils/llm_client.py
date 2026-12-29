@@ -6,10 +6,12 @@
 
 from __future__ import annotations
 import os
+import time
 from dotenv import load_dotenv
 from requests.exceptions import ReadTimeout
 from prompts.lang import lang_constraint as _lang_block
 import utils.pipeline_log as pipeline_log
+import utils.telemetry as telemetry
 
 load_dotenv()
 
@@ -78,11 +80,32 @@ def _is_reasoning_model(model: str) -> bool:
     return bool(model) and model.startswith("mistral-5")
 
 
+def _usage_of(obj) -> tuple[int | None, int | None]:
+    """Defensive (prompt, completion) token extraction from any provider
+    response object or usage object. Never raises."""
+    try:
+        u = getattr(obj, "usage", None) or obj
+        pt = getattr(u, "prompt_tokens", None)
+        ct = getattr(u, "completion_tokens", None)
+        if pt is None and isinstance(u, dict):
+            pt, ct = u.get("prompt_tokens"), u.get("completion_tokens")
+        return (int(pt) if pt is not None else None,
+                int(ct) if ct is not None else None)
+    except Exception:
+        return None, None
+
+
+def _record_call(kind: str, model: str, obj, latency_ms: float) -> None:
+    """Telemetry hook — best effort, never raises."""
+    pt, ct = _usage_of(obj)
+    telemetry.record_llm_call(kind, model, pt, ct, latency_ms)
+
+
 # ------------------------------------------------------------------ #
 # Provider implementations — narrative                                 #
 # ------------------------------------------------------------------ #
 def _chat_groq(user_content: str, language: str, model: str,
-               temperature: float = 0.6) -> str:
+               temperature: float = 0.6, kind: str = "narrative") -> str:
     try:
         stream = _groq_client().chat.completions.create(
             model=model,
@@ -96,12 +119,19 @@ def _chat_groq(user_content: str, language: str, model: str,
         )
         chunks = []
         event_count = 0
+        stream_usage = None
+        t0 = time.perf_counter()
         for event in stream:
             event_count += 1
             if event.choices and event.choices[0].delta and event.choices[0].delta.content:
                 chunks.append(event.choices[0].delta.content)
+            u = getattr(event, "x_groq", None)
+            if u is not None and getattr(u, "usage", None):
+                stream_usage = u.usage
 
         result = "".join(chunks).strip()
+        _record_call(kind, model, stream_usage,
+                     (time.perf_counter() - t0) * 1000)
         if not result:
             # Reasoning models emit tokens in delta.reasoning_content during thinking
             # and may produce no delta.content — retry without streaming.
@@ -128,7 +158,7 @@ def _chat_groq(user_content: str, language: str, model: str,
 
 
 def _chat_mistral(user_content: str, language: str, model: str,
-                  temperature: float = 0.6) -> str:
+                  temperature: float = 0.6, kind: str = "narrative") -> str:
     try:
         kwargs: dict = dict(
             model=model,
@@ -146,7 +176,9 @@ def _chat_mistral(user_content: str, language: str, model: str,
             kwargs["max_tokens"] = 8000
         else:
             kwargs["temperature"] = temperature
+        t0 = time.perf_counter()
         resp = _mistral_client().chat.complete(**kwargs)
+        _record_call(kind, model, resp, (time.perf_counter() - t0) * 1000)
         result = _extract_text(resp.choices[0].message.content).strip()
         if not result:
             return f"⚠️ Mistral returned empty response (model={model})"
@@ -159,6 +191,7 @@ def _chat_mistral(user_content: str, language: str, model: str,
 # Provider implementations — JSON routing                              #
 # ------------------------------------------------------------------ #
 def _route_groq(messages: list, max_tokens: int = 256) -> str:
+    t0 = time.perf_counter()
     resp = _groq_client().chat.completions.create(
         model=GROQ_ROUTER_MODEL,
         messages=messages,
@@ -166,6 +199,8 @@ def _route_groq(messages: list, max_tokens: int = 256) -> str:
         temperature=0,
         max_tokens=max_tokens,
     )
+    _record_call("router", GROQ_ROUTER_MODEL, resp,
+                 (time.perf_counter() - t0) * 1000)
     return (resp.choices[0].message.content or "{}").strip()
 
 
@@ -183,7 +218,10 @@ def _route_mistral(messages: list, max_tokens: int = 256) -> str:
         kwargs["max_tokens"] = max(max_tokens, 2000)
     else:
         kwargs["temperature"] = 0
+    t0 = time.perf_counter()
     resp = _mistral_client().chat.complete(**kwargs)
+    _record_call("router", MISTRAL_ROUTER_MODEL, resp,
+                 (time.perf_counter() - t0) * 1000)
     # Empty output must NOT be masked as "{}" — let json.loads fail upstream
     # so the orchestrator's corrective-retry path handles it.
     return _extract_text(resp.choices[0].message.content).strip()
@@ -193,7 +231,7 @@ def _route_mistral(messages: list, max_tokens: int = 256) -> str:
 # Public API                                                           #
 # ------------------------------------------------------------------ #
 def _chat_mistral_stream(user_content: str, language: str, model: str,
-                         temperature: float = 0.6):
+                         temperature: float = 0.6, kind: str = "narrative"):
     """Mistral narrative call as a generator of text deltas."""
     kwargs: dict = dict(
         model=model,
@@ -208,18 +246,28 @@ def _chat_mistral_stream(user_content: str, language: str, model: str,
         kwargs["max_tokens"] = 8000
     else:
         kwargs["temperature"] = temperature
-    for chunk in _mistral_client().chat.stream(**kwargs):
-        choices = getattr(getattr(chunk, "data", None), "choices", None) or []
-        if not choices:
-            continue
-        delta = choices[0].delta
-        text = _extract_text(delta.content) if delta and delta.content else ""
-        if text:
-            yield text
+    t0 = time.perf_counter()
+    usage_obj = None
+    try:
+        for chunk in _mistral_client().chat.stream(**kwargs):
+            data = getattr(chunk, "data", None)
+            u = getattr(data, "usage", None) or getattr(chunk, "usage", None)
+            if u is not None:
+                usage_obj = u
+            choices = getattr(data, "choices", None) or []
+            if not choices:
+                continue
+            delta = choices[0].delta
+            text = _extract_text(delta.content) if delta and delta.content else ""
+            if text:
+                yield text
+    finally:
+        _record_call(kind, model, usage_obj,
+                     (time.perf_counter() - t0) * 1000)
 
 
 def _chat_groq_stream(user_content: str, language: str, model: str,
-                      temperature: float = 0.6):
+                      temperature: float = 0.6, kind: str = "narrative"):
     """Groq narrative call as a generator of text deltas."""
     stream = _groq_client().chat.completions.create(
         model=model,
@@ -231,25 +279,37 @@ def _chat_groq_stream(user_content: str, language: str, model: str,
         max_tokens=7000,
         stream=True,
     )
-    for event in stream:
-        if event.choices and event.choices[0].delta and event.choices[0].delta.content:
-            yield event.choices[0].delta.content
+    t0 = time.perf_counter()
+    usage_obj = None
+    try:
+        for event in stream:
+            u = getattr(event, "x_groq", None)
+            if u is not None and getattr(u, "usage", None):
+                usage_obj = u.usage
+            if event.choices and event.choices[0].delta and event.choices[0].delta.content:
+                yield event.choices[0].delta.content
+    finally:
+        _record_call(kind, model, usage_obj,
+                     (time.perf_counter() - t0) * 1000)
 
 
 def llm_chat(user_content: str, language: str, model: str | None = None,
-             temperature: float = 0.6) -> str:
+             temperature: float = 0.6, kind: str = "narrative") -> str:
     """Narrative LLM call. Dispatches to the active provider (LLM_PROVIDER).
     Default temperature 0.6 — these are factual scouting reports, not
-    creative writing; higher values produce invented vocabulary."""
+    creative writing; higher values produce invented vocabulary.
+    `kind` labels the telemetry record (narrative / rewriter / answer)."""
     resolved = model or ACTIVE_NARRATIVE_MODEL
     pipeline_log.log(f"[narrative] Calling LLM narrative ({LLM_PROVIDER}/{resolved})…")
     if LLM_PROVIDER == "mistral":
-        return _chat_mistral(user_content, language, resolved, temperature=temperature)
-    return _chat_groq(user_content, language, resolved, temperature=temperature)
+        return _chat_mistral(user_content, language, resolved,
+                            temperature=temperature, kind=kind)
+    return _chat_groq(user_content, language, resolved,
+                      temperature=temperature, kind=kind)
 
 
 def llm_chat_stream(user_content: str, language: str, model: str | None = None,
-                    temperature: float = 0.6):
+                    temperature: float = 0.6, kind: str = "narrative"):
     """Streaming narrative LLM call — yields text deltas as they arrive.
     Same dispatch and defaults as llm_chat.  Raises on transport errors;
     callers fall back to llm_chat when the stream yields nothing."""
@@ -257,10 +317,10 @@ def llm_chat_stream(user_content: str, language: str, model: str | None = None,
     pipeline_log.log(f"[narrative] Streaming LLM narrative ({LLM_PROVIDER}/{resolved})…")
     if LLM_PROVIDER == "mistral":
         yield from _chat_mistral_stream(user_content, language, resolved,
-                                        temperature=temperature)
+                                        temperature=temperature, kind=kind)
     else:
         yield from _chat_groq_stream(user_content, language, resolved,
-                                     temperature=temperature)
+                                     temperature=temperature, kind=kind)
 
 
 def llm_route(messages: list, max_tokens: int = 256) -> str:
