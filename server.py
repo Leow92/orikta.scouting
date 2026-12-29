@@ -51,6 +51,10 @@ _WEB_DIR = Path(__file__).parent / "web"
 
 QA_USER = os.getenv("QA_USER", "").strip()
 QA_PASSWORD = os.getenv("QA_PASSWORD", "").strip()
+# Optional guest account (demo/share access without exposing the owner
+# credentials).  Guest login is only active when BOTH vars are set.
+GUEST_USER = os.getenv("GUEST_USER", "").strip()
+GUEST_PASSWORD = os.getenv("GUEST_PASSWORD", "").strip()
 SESSION_SECRET = os.getenv("SESSION_SECRET", "").strip() or secrets.token_hex(32)
 SESSION_MAX_AGE = 7 * 24 * 3600          # 7 days
 _COOKIE = "orikta_session"
@@ -242,6 +246,21 @@ def _secure_cookie(request: Request) -> bool:
     return proto == "https"
 
 
+def _check_credentials(user: str, password: str) -> str | None:
+    """Return the canonical username for a matching credential pair,
+    None otherwise.  Constant-time comparisons on both fields."""
+    if not (user and password):
+        return None
+    if GUEST_USER and GUEST_PASSWORD \
+            and hmac.compare_digest(user, GUEST_USER) \
+            and hmac.compare_digest(password, GUEST_PASSWORD):
+        return GUEST_USER
+    if hmac.compare_digest(user, QA_USER) \
+            and hmac.compare_digest(password, QA_PASSWORD):
+        return QA_USER
+    return None
+
+
 @app.post("/api/login")
 def login(body: LoginBody, request: Request, response: Response):
     secure = _secure_cookie(request)
@@ -250,13 +269,12 @@ def login(body: LoginBody, request: Request, response: Response):
                             max_age=SESSION_MAX_AGE, httponly=True,
                             samesite="lax", secure=secure)
         return {"ok": True, "user": body.user or "local"}
-    ok_user = hmac.compare_digest(body.user, QA_USER)
-    ok_pass = hmac.compare_digest(body.password, QA_PASSWORD)
-    if not (ok_user and ok_pass):
+    canonical = _check_credentials(body.user, body.password)
+    if canonical is None:
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    response.set_cookie(_COOKIE, _make_token(QA_USER), max_age=SESSION_MAX_AGE,
+    response.set_cookie(_COOKIE, _make_token(canonical), max_age=SESSION_MAX_AGE,
                         httponly=True, samesite="lax", secure=secure)
-    return {"ok": True, "user": QA_USER}
+    return {"ok": True, "user": canonical}
 
 
 @app.get("/api/auth/check")
