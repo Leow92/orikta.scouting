@@ -42,6 +42,7 @@ from utils.rewriter import rewrite_followup               # noqa: E402
 from agents import gates                                  # noqa: E402
 import utils.chat_store as chat_store                     # noqa: E402
 import utils.pipeline_log as pipeline_log                 # noqa: E402
+import utils.telemetry as telemetry                       # noqa: E402
 from utils.pipeline_log import LogEntry                   # noqa: E402
 
 # ------------------------------------------------------------------ #
@@ -279,7 +280,8 @@ def login(body: LoginBody, request: Request, response: Response):
 
 @app.get("/api/auth/check")
 def auth_check(user: str = Depends(require_auth)):
-    return {"ok": True, "user": user, "auth_enabled": _auth_enabled()}
+    return {"ok": True, "user": user, "auth_enabled": _auth_enabled(),
+            "is_owner": (not _auth_enabled()) or user == QA_USER}
 
 
 @app.post("/api/logout")
@@ -321,6 +323,14 @@ def health():
     return {"ok": True}
 
 
+@app.get("/api/admin/telemetry")
+def admin_telemetry(days: int = 7, user: str = Depends(require_auth)):
+    """Usage aggregates for the owner dashboard. OWNER-ONLY — guests get 403."""
+    if _auth_enabled() and user != QA_USER:
+        raise HTTPException(status_code=403, detail="Owner account required")
+    return telemetry.aggregates(days)
+
+
 def _sse(event: dict) -> str:
     return f"data: {json.dumps(event)}\n\n"
 
@@ -342,6 +352,9 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
         pipeline_log.set_ui_callback(on_log)
 
         def worker():
+            telemetry.set_current_user(user)
+            t_start = time.time()
+            gates_fired: list[str] = []
             # conversation bookkeeping — create on first message
             conv_id = body.conversation_id
             if conv_id is None:
@@ -354,6 +367,7 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                 if body.history:
                     rw = gates.check_rewrite(message)
                     if rw.fires:
+                        gates_fired.append("rewrite_skip")
                         pipeline_log.log(
                             f"[gates] rewrite_skip FIRED (score={rw.score:.3f}) — "
                             "standalone follow-up, rewriter skipped", level="success")
@@ -369,6 +383,7 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                 # ambiguous as standalone text, after rewriting they are not.
                 scope = gates.check_scope(query)
                 if scope.fires:
+                    gates_fired.append("out_of_scope")
                     pipeline_log.log(
                         f"[gates] out_of_scope FIRED (score={scope.score:.3f}) — "
                         "blocking before the pipeline", level="success")
@@ -385,6 +400,10 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                     )
                     payload["type"] = "result"
                     payload["conversation_id"] = conv_id
+                    telemetry.record_query(
+                        query, gates_fired=",".join(gates_fired),
+                        exit_reason="blocked",
+                        total_latency_ms=(time.time() - t_start) * 1000)
                     q.put(("result", payload))
                     return
                 t0 = time.time()
@@ -404,10 +423,18 @@ def chat(body: ChatBody, user: str = Depends(require_auth)):
                 )
                 payload["type"] = "result"
                 payload["conversation_id"] = conv_id
+                telemetry.record_query(
+                    query, gates_fired=",".join(gates_fired),
+                    exit_reason="done",
+                    total_latency_ms=(time.time() - t_start) * 1000)
                 q.put(("result", payload))
             except Exception as e:  # noqa: BLE001 — surface any pipeline crash
                 err = f"⚠️ Error: {e}"
                 chat_store.add_message(conv_id, "assistant", err)
+                telemetry.record_query(
+                    query, gates_fired=",".join(gates_fired),
+                    exit_reason="error",
+                    total_latency_ms=(time.time() - t_start) * 1000)
                 q.put(("error", {"message": err, "conversation_id": conv_id}))
             finally:
                 q.put(None)

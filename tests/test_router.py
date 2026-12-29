@@ -844,7 +844,8 @@ class TestShortlistDispatch:
 class TestTrendDispatch:
 
     def test_dispatches_to_trend(self):
-        with patch("agents.router.trend_players", return_value="TREND") as mock:
+        with patch("agents.router.trend_players", return_value="TREND") as mock, \
+             patch("agents.router.analyze_player", return_value="ANALYZE"):
             response, _ = _route("Is Bellingham improving?",
                                 [_analyze_turn("Bellingham"), _fa(["s1"])])
 

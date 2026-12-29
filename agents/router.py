@@ -318,7 +318,8 @@ def _synthesize_answer(
             # swaps the streamed text for the final payload anyway.
             buf: list[str] = []
             try:
-                for delta in llm_chat_stream(prompt, language, temperature=0.3):
+                for delta in llm_chat_stream(prompt, language, temperature=0.3,
+                                             kind="answer"):
                     buf.append(delta)
                     on_delta(delta)
                 answer = "".join(buf).strip()
@@ -326,7 +327,8 @@ def _synthesize_answer(
                 pipeline_log.log(f"[router] Answer streaming failed: {e}", level="warning")
         if not answer:
             # no callback, or the stream yielded nothing → blocking call
-            answer = llm_chat(prompt, language, temperature=0.3).strip()
+            answer = llm_chat(prompt, language, temperature=0.3,
+                              kind="answer").strip()
         if not answer or answer.startswith("⚠️"):
             pipeline_log.log(f"[router] Answer synthesis failed: {answer[:80]}", level="warning")
             return ""

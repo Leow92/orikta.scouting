@@ -38,9 +38,10 @@ class TestRewriteFollowup:
         assert calls == []
 
     def test_success_resolves_reference(self, monkeypatch):
-        def fake(prompt, language, model, temperature):
+        def fake(prompt, language, model, temperature, kind="narrative"):
             assert model == rewriter.REWRITER_MODEL
             assert temperature == 0
+            assert kind == "rewriter"          # telemetry label
             assert "R. Cherki" in prompt          # context reached the prompt
             assert "analyze the first one" in prompt
             return "analyze R. Cherki and compare R. Cherki with Pedri"

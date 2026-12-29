@@ -89,6 +89,13 @@ html, body {
 }
 .btn-secondary:hover { background: var(--border-soft); }
 
+a.btn-secondary {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  margin-top: 8px;
+}
+
 .btn-primary {
   padding: 12px 20px;
   min-height: 48px;

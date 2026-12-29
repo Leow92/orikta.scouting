@@ -75,6 +75,11 @@ async function checkAuth() {
   try {
     const res = await fetch("/api/auth/check");
     if (res.status === 401) { showLogin(); return false; }
+    if (res.ok) {
+      const d = await res.json();
+      const adminLink = document.getElementById("adminLink");
+      if (adminLink) adminLink.hidden = !d.is_owner;
+    }
     return res.ok;
   } catch {
     return false;
