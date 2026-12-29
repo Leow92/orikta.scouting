@@ -66,6 +66,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
           background: var(--accent-soft); color: var(--accent-text);
           border-radius: var(--radius); padding: 18px 20px; }
 a.back { color: var(--accent-text); text-decoration: none; font-size: 13.5px; }
+.linklike { background: none; border: none; padding: 0;
+            color: var(--accent-text); font: inherit; font-size: 13px;
+            font-weight: 600; text-decoration: underline; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -122,6 +125,14 @@ a.back { color: var(--accent-text); text-decoration: none; font-size: 13.5px; }
       <table id="kinds"><thead><tr>
         <th>kind</th><th class="num">calls</th>
         <th class="num">prompt tok</th><th class="num">completion tok</th>
+      </tr></thead><tbody></tbody></table>
+    </section>
+
+    <section>
+      <h2>Access requests</h2>
+      <table id="access"><thead><tr>
+        <th>time</th><th>name</th><th>email</th><th>message</th>
+        <th>ip</th><th></th>
       </tr></thead><tbody></tbody></table>
     </section>
 
@@ -198,11 +209,38 @@ function render(d) {
     [esc(m.model), fmt(m.calls), fmt(m.prompt_tokens), fmt(m.completion_tokens)]));
   rows("kinds", (d.per_kind || []).map(k =>
     [esc(k.kind), fmt(k.calls), fmt(k.prompt_tokens), fmt(k.completion_tokens)]));
+  fetch("/api/admin/access-requests")
+    .then(r => r.ok ? r.json() : {requests: []})
+    .then(d => renderAccess(d.requests || []))
+    .catch(() => {});
+
   rows("recent", (d.recent_queries || []).map(q => [
     esc(q.ts.slice(0, 16).replace("T", " ")), esc(q.user),
     esc((q.query || "").slice(0, 80)),
     q.gates_fired ? `<span class="gate">${esc(q.gates_fired)}</span>` : "—",
     ms(q.total_latency_ms || 0)]));
+}
+
+async function delAccess(id) {
+  if (!confirm("Mark this access request as handled?")) return;
+  await fetch(`/api/admin/access-requests/${id}`, { method: "DELETE" });
+  load();
+}
+
+function renderAccess(reqs) {
+  const tb = document.querySelector("#access tbody");
+  if (!reqs.length) {
+    tb.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">no pending requests</td></tr>`;
+    return;
+  }
+  tb.innerHTML = reqs.map(r => `<tr>
+    <td>${esc(r.ts.slice(0, 16).replace("T", " "))}</td>
+    <td>${esc(r.name)}</td>
+    <td>${esc(r.email)}</td>
+    <td>${esc(r.message || "")}</td>
+    <td>${esc(r.ip || "")}</td>
+    <td><button class="linklike" onclick="delAccess(${r.id})">handled</button></td>
+  </tr>`).join("");
 }
 
 /* One bar per day: value label on top, bar in a fixed-height plot,

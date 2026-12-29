@@ -540,3 +540,24 @@ footer .dot { margin: 0 6px; }
   #composerWrap { padding: 8px 12px 10px; }
   .msg-user .bubble { max-width: 88%; }
 }
+
+/* ---------- trial banner + access request ---------- */
+#trialBanner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+  display: flex; gap: 8px; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent-text);
+  border-bottom: 1px solid var(--accent-border);
+  font-size: 13px; padding: 7px 12px;
+}
+#trialBanner[hidden] { display: none; }
+.linklike {
+  background: none; border: none; padding: 0;
+  color: var(--accent-text); font: inherit; font-weight: 600;
+  text-decoration: underline; cursor: pointer;
+}
+#requestCard textarea {
+  width: 100%; border: 1px solid var(--border); border-radius: 10px;
+  padding: 9px 12px; font: inherit; resize: vertical;
+}
+#reqError { color: #b91c1c; font-size: 13px; }
+#reqOk { color: var(--accent-text); font-size: 13px; }

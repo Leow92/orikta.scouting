@@ -92,6 +92,13 @@
     <div id="sourcePanelBody"></div>
   </aside>
 
+  <div id="trialBanner" hidden>
+    <span>Trial mode — 5 queries per day, no history saved.</span>
+    <button id="trialSignin" class="linklike">Sign in</button>
+    <span>·</span>
+    <button id="trialRequest" class="linklike">Request access</button>
+  </div>
+
   <div id="loginOverlay" hidden>
     <form id="loginCard">
       <h2>orikta.scouting</h2>
@@ -100,6 +107,22 @@
       <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" required>
       <p id="loginError" hidden>Invalid credentials</p>
       <button type="submit" class="btn-primary">Sign in</button>
+      <p class="caption">
+        <button type="button" id="showRequest" class="linklike">Request access</button>
+        ·
+        <button type="button" id="continueTrial" class="linklike">Continue in trial mode</button>
+      </p>
+    </form>
+    <form id="requestCard" hidden>
+      <h2>Request access</h2>
+      <p class="caption">Tell me who you are — I'll send you credentials.</p>
+      <input id="reqName" placeholder="Name" required>
+      <input id="reqEmail" type="email" placeholder="Email" required>
+      <textarea id="reqMessage" placeholder="Optional message" rows="2"></textarea>
+      <p id="reqError" hidden></p>
+      <p id="reqOk" hidden>Request sent — I'll get back to you by email.</p>
+      <button type="submit" class="btn-primary">Send request</button>
+      <p class="caption"><button type="button" id="backToLogin" class="linklike">Back to sign in</button></p>
     </form>
   </div>
 

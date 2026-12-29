@@ -34,3 +34,4 @@ test_groq.py
 
 # --- Local task list (not tracked) ---
 TODOs.md
+evals/.gate_scores_cache.json

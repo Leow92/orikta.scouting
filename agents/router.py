@@ -28,7 +28,7 @@ from utils.llm_client import (llm_route, llm_chat, llm_chat_stream,
 from utils.traces import Trace
 import utils.pipeline_log as pipeline_log
 
-_ROUTER_SYSTEM = render("router_v0.5.j2")
+_ROUTER_SYSTEM = render("router_v0.6.j2")
 
 MAX_TURNS = 6            # orchestrator LLM turns per query
 MAX_TOOL_CALLS = 4       # tool executions per query
@@ -307,6 +307,11 @@ def _synthesize_answer(
         "Do not invent player data.)"
     )
     if len(context) > 12000:
+        pipeline_log.log(
+            f"[router] Answer context truncated: {len(context)} → 12000 chars "
+            f"— tail of last source may be lost",
+            level="warning",
+        )
         context = context[:12000] + "\n…(truncated)"
     prompt = render("answer_v0.3.j2", user_query=user_query, sources=context)
     answer = ""
