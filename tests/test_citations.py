@@ -367,14 +367,27 @@ class TestValuePills:
         assert out.count("€12.5M") == 1
         assert "Transfermarkt" in out
 
-    def test_text_values_not_deduped(self):
-        """Short text values ("Striker") after a pill are real content —
-        never stripped by the numeric-only dedup."""
+    def test_text_values_stay_out_of_pill(self):
+        """Non-numeric values ("Striker") never render in the pill — the
+        pill keeps the bare name; trailing prose is untouched."""
         rows = metric_rows_from_tables(self.ANALYZE_TABLE)
         out = render_citation_tokens(
             "He is a [[Position]] by trade.", rows)
-        assert "Position — Striker" in out
+        assert "Position — Striker" not in out
+        assert ">Position</span>" in out
         assert "by trade" in out
+
+    def test_club_column_never_in_pill(self):
+        """Per-player value rows (market_value tool): the pill shows the
+        amount only — the club stays in the table row."""
+        rows = metric_rows_from_tables(
+            "| Player | Market value | Club |\n"
+            "|---|---|---|\n"
+            "| **L. Lacroix** | €800K (Transfermarkt, 03/12/2026) | Dijon FCO |\n"
+        )
+        out = render_citation_tokens("[[L. Lacroix]]", rows)
+        assert "L. Lacroix — €800K" in out
+        assert "Dijon FCO" not in out
 
     def test_percentile_rows_keep_values_empty(self):
         """Metric tables (Percentile columns) are untouched — pills keep
@@ -386,3 +399,66 @@ class TestValuePills:
         )
         assert rows["duels won %"]["values"] == []
         assert rows["duels won %"]["percentiles"] == ["90.4"]
+
+
+# ---------------------------------------------------------------------------
+# Per-player value tables (market_value tool) — name stutter & short names
+# ---------------------------------------------------------------------------
+class TestPerPlayerValuePills:
+
+    TABLE = (
+        "| Player | Market value | Club |\n"
+        "|---|---|---|\n"
+        "| **Kylian Mbappé** | €200M (Transfermarkt, 15/12/2026) | Real Madrid |\n"
+        "| **Lamine Yamal** | €250M (Transfermarkt, 15/12/2026) | FC Barcelona |\n"
+        "| **M. Olise** | €200M (Transfermarkt, 10/12/2026) | FC Bayern Munich |\n"
+    )
+
+    def rows(self):
+        return metric_rows_from_tables(self.TABLE)
+
+    def test_value_only_pill_after_name_mention(self):
+        """The sentence already names the player ("Michael Olise's
+        [[M. Olise]]") — the pill renders the value only, no name stutter."""
+        out = render_citation_tokens(
+            "Michael Olise's [[M. Olise]] leads the trio.", self.rows())
+        assert "M. Olise — €200M" not in out
+        assert "€200M" in out
+        assert 'data-metric="M. Olise"' in out   # still clickable
+        assert "leads the trio" in out
+
+    def test_full_pill_when_name_not_in_prose(self):
+        """No preceding mention → the full pill keeps the player's name."""
+        out = render_citation_tokens(
+            "The trio: [[Kylian Mbappé]], [[Lamine Yamal]] and [[M. Olise]].",
+            self.rows())
+        assert "Kylian Mbappé — €200M" in out
+        assert "Lamine Yamal — €250M" in out
+        assert "M. Olise — €200M" in out
+
+    def test_short_name_resolves_via_unique_substring(self):
+        """[[Mbappé]] (no diacritic-free full name) resolves to the unique
+        "Kylian Mbappé" row."""
+        out = render_citation_tokens(
+            "[[Mbappé]] leads the list.", self.rows())
+        assert "Kylian Mbappé — €200M" in out
+
+    def test_ambiguous_short_name_does_not_resolve(self):
+        """Two rows containing the same token → no resolution, plain text."""
+        rows = metric_rows_from_tables(
+            "| Player | Market value |\n"
+            "|---|---|\n"
+            "| **A. Smith** | €1M |\n"
+            "| **B. Smith** | €2M |\n"
+        )
+        out = render_citation_tokens("[[Smith]] stays ambiguous.", rows)
+        assert "orikta-metric" not in out
+        assert "Smith" in out
+
+    def test_degraded_market_value_token_stays_text(self):
+        """[[Market value]] has no row in per-player tables — it degrades
+        to plain text, never a wrong pill."""
+        out = render_citation_tokens(
+            "Kylian Mbappé's [[Market value]] is €200M.", self.rows())
+        assert "orikta-metric" not in out
+        assert "[[" not in out

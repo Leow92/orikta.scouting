@@ -35,29 +35,31 @@ class TestSinglePlayer:
     def test_table_and_chart_present(self, haaland):
         out = mv.market_value_report(["Haaland"], language="English")
         assert "### 💰 Market Values" in out
-        assert "| **Market value** |" in out
-        assert "€150M (Transfermarkt, Jul 2024)" in out
+        assert "| Player | Market value | Club |" in out
+        assert "| **E. Haaland** | €150M (Transfermarkt, Jul 2024) | Club B |" in out
         assert "PLOTLY_START" in out
 
     def test_citation_row_shape(self, haaland):
-        """The table must parse into a citable 'market value' row."""
+        """Each player row is citable via the player's name — the pill
+        shows THEIR amount only, never the club."""
         from ui.citations import metric_rows_from_tables, render_citation_tokens
         out = mv.market_value_report(["Haaland"], language="English")
         rows = metric_rows_from_tables(out)
-        assert "market value" in rows
-        assert rows["market value"]["values"] == ["€150M"]
-        pill = render_citation_tokens("[[Market value]]", rows)
-        assert "Market value — €150M" in pill
+        assert "e. haaland" in rows
+        pill = render_citation_tokens("[[E. Haaland]]", rows)
+        assert "E. Haaland — €150M" in pill
+        assert "Club B" not in pill
 
     def test_french_labels(self, haaland):
         out = mv.market_value_report(["Haaland"], language="fr")
         assert "Valeurs marchandes" in out
-        assert "| **Valeur marchande** |" in out
+        assert "| Joueur | Valeur marchande | Club |" in out
+        assert "| **E. Haaland** |" in out
 
 
 class TestMultiPlayer:
     def test_one_call_serves_five_players(self, monkeypatch):
-        """The 5-player value comparison is ONE tool call, one table."""
+        """The 5-player value comparison is ONE tool call, one row each."""
         names = ["A", "B", "C", "D", "E"]
         monkeypatch.setattr(
             mv, "_resolve_player",
@@ -67,8 +69,7 @@ class TestMultiPlayer:
             lambda af_id, name: {"current": HISTORY[-1], "history": HISTORY})
         out = mv.market_value_report(names, language="English")
         for n in names:
-            assert f"Player {n}" in out
-        assert out.count("| **Market value** |") == 1
+            assert f"| **Player {n}** | €150M" in out
         assert "€150M" in out
 
     def test_multi_chart_when_two_plus(self, monkeypatch):
@@ -91,9 +92,8 @@ class TestMultiPlayer:
         monkeypatch.setattr(mv, "_resolve_player", _resolve)
         monkeypatch.setattr(mv, "market_value_enrichment", _enr)
         out = mv.market_value_report(["A", "B"], language="English")
-        assert "Player A" in out and "Player B" in out
-        assert "€150M" in out
-        assert "| **Club** |" in out
+        assert "| **Player A** | €150M" in out
+        assert "| **Player B** | — | — |" in out
 
     def test_all_missing_is_an_error_message(self, monkeypatch):
         monkeypatch.setattr(mv, "_resolve_player", lambda name: None)
@@ -151,7 +151,7 @@ class TestEdgeCases:
             mv, "market_value_enrichment",
             lambda af_id, name: {"current": short[-1], "history": short})
         out = mv.market_value_report(["Haaland"], language="English")
-        assert "| **Market value** |" in out
+        assert "| **E. Haaland** | €150M" in out
         assert "PLOTLY" not in out
 
     def test_whitespace_names_dropped(self):

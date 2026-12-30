@@ -282,13 +282,19 @@ def render_citation_tokens(text: str, rows: dict[str, dict] | None = None) -> st
         alias: key for alias, key in _METRIC_ALIASES.items() if key in by_metric
     }
 
+    def _numeric_values(entry: dict) -> list[str]:
+        # only numeric-looking values render in a pill ("€800K") —
+        # identity text ("Dijon FCO", "ST") stays in the table row
+        return [v for v in (entry.get("values") or [])
+                if any(ch.isdigit() for ch in v)]
+
     def _pill(entry: dict) -> str:
         pcts = entry.get("percentiles") or []
         label = entry["name"]
         if pcts:
             label += " — " + "/".join(f"{v}p" for v in pcts)
         else:
-            vals = entry.get("values") or []
+            vals = _numeric_values(entry)
             if vals:
                 label += " — " + "/".join(vals)
         attr = html.escape(entry["name"], quote=True)   # table's exact name
@@ -296,10 +302,31 @@ def render_citation_tokens(text: str, rows: dict[str, dict] | None = None) -> st
         return (f'<span class="orikta-metric" data-metric="{attr}" '
                 f'data-value="{val}">{html.escape(label)}</span>')
 
+    def _value_pill(entry: dict) -> str:
+        """Value-only pill — used when the sentence already names the
+        player just before the token ("Michael Olise's [[M. Olise]]");
+        the full name would read as a stutter.  Still clickable: the
+        data-metric attribute keeps the table row's exact name."""
+        vals = _numeric_values(entry)
+        label = "/".join(vals) if vals else entry["name"]
+        attr = html.escape(entry["name"], quote=True)
+        return (f'<span class="orikta-metric" data-metric="{attr}" '
+                f'data-value="">{html.escape(label)}</span>')
+
     def _entry_for(written: str):
         norm = _norm_metric(written)
         key = alias_to_key.get(norm, norm)
-        return by_metric.get(key)
+        entry = by_metric.get(key)
+        if entry:
+            return entry
+        # fallback: a UNIQUE row whose name contains the written name —
+        # "Mbappé" resolves to the "Kylian Mbappé" row; ambiguous or
+        # too-short tokens never resolve
+        if len(norm) >= 4:
+            hits = [k for k in by_metric if norm in k and k != norm]
+            if len(hits) == 1:
+                return by_metric[hits[0]]
+        return None
 
     matches = list(_TOKEN_RE.finditer(text))
     if not matches:
@@ -348,13 +375,28 @@ def render_citation_tokens(text: str, rows: dict[str, dict] | None = None) -> st
             continue
         out.append(text[last:m.start()])
         if payload:                                # known metric → pill
+            pcts = payload.get("percentiles") or []
+            # value pill right after the name is already written in the
+            # sentence ("Michael Olise's [[M. Olise]]") → value only
+            if not pcts:
+                window = text[max(0, m.start() - 40):m.start()].lower()
+                words = [w for w in _norm_metric(payload["name"]).split()
+                         if len(w) >= 4]
+                if any(w in window for w in words):
+                    out.append(_value_pill(payload))
+                    last = m.end()
+                    vals = _numeric_values(payload)
+                    if vals:
+                        dm = _dup_after_pill_re(vals[0]).match(text, last)
+                        if dm:
+                            last = dm.end()
+                    continue
             out.append(_pill(payload))
             last = m.end()
             # strip a plain-text duplicate of the pill's value right after
             # it ("[[G+A per 90]] is 98.3p" — the pill already shows it).
             # Value pills (market value etc.) dedup too, but only against
             # numeric-looking values — short text values ("ST") must stay.
-            pcts = payload.get("percentiles") or []
             dedup_vals = pcts or [
                 v for v in (payload.get("values") or [])
                 if any(ch.isdigit() for ch in v)

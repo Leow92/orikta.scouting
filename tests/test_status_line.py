@@ -70,13 +70,39 @@ class TestThinkingLine:
         ):
             assert "Narrative" in thinking_line(_logs(msg))
 
-    def test_latest_step_wins(self):
-        """After the tool fires, later data-fetch entries override the tool line."""
+    def test_tool_keeps_thought_visible(self):
+        """While a tool runs, the status shows the tool name + the
+        orchestrator's thought — data-fetch lines never override it."""
         entries = _logs(
+            "[router] Thought: Single-player evaluation, one tool call answers it.",
             "[router] Tool: analyze → ['Bellingham']",
             "[analyze] Searching API-football for 'Bellingham' (season 2026)…",
+            "[analyze] Fetching league pool: La Liga (id=140), season 2026…",
         )
-        assert "fetching player data" in thinking_line(entries)
+        line = thinking_line(entries)
+        assert line == ("**Analyze** — _Single-player evaluation, "
+                        "one tool call answers it._")
+
+    def test_compare_shows_thought(self):
+        line = thinking_line(_logs(
+            "[router] Thought: Implicit comparison — one compare call answers it.",
+            "[router] Tool: compare → ['D. Doué', 'Mbappé']",
+        ))
+        assert line == ("**Compare** — _Implicit comparison — "
+                        "one compare call answers it._")
+
+    def test_market_value_shows_thought(self):
+        line = thinking_line(_logs(
+            "[router] Thought: Le budget de 4M doit être vérifié — je récupère les valeurs.",
+            "[router] Tool: market_value → ['L. Lacroix', 'U. Mboula']",
+            "[market_value] Looking up 2 player(s): ['L. Lacroix', 'U. Mboula']",
+        ))
+        assert line == ("**Market value** — _Le budget de 4M doit être vérifié "
+                        "— je récupère les valeurs._")
+
+    def test_tool_without_thought_falls_back(self):
+        line = thinking_line(_logs("[router] Tool: analyze → ['Bellingham']"))
+        assert line == "**Analyze** — building the scouting report for Bellingham…"
 
     def test_finish_phase(self):
         assert "assembling the answer" in thinking_line(
@@ -85,3 +111,28 @@ class TestThinkingLine:
     def test_unknown_logs_fall_back(self):
         assert thinking_line(_logs("[something] unrelated message")) == \
             "**Orikta** — working…"
+
+    def test_shortlist_add(self):
+        line = thinking_line(_logs("[router] Tool: shortlist → add (default)"))
+        assert line == "**Shortlist** — saving the players…"
+
+    def test_shortlist_view(self):
+        line = thinking_line(_logs("[router] Tool: shortlist → view (strikers)"))
+        assert line == "**Shortlist** — recalling your saved players…"
+
+    def test_shortlist_clear(self):
+        line = thinking_line(_logs("[router] Tool: shortlist → clear (default)"))
+        assert line == "**Shortlist** — clearing the list…"
+
+    def test_trend_tool_shows_player(self):
+        line = thinking_line(_logs("[router] Tool: trend → ['Bellingham']"))
+        assert line == "**Trend** — analyzing Bellingham's season-over-season evolution…"
+
+    def test_narrative_streaming_phase(self):
+        """The streaming marker (seen in real runs) also reads as Narrative."""
+        line = thinking_line(_logs(
+            "[router] final_answer — sources ['s1']",
+            "[router] Synthesizing answer (narrative LLM)…",
+            "[narrative] Streaming LLM narrative (mistral/mistral-small-2603)…",
+        ))
+        assert "Narrative" in line

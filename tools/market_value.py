@@ -73,8 +73,9 @@ def market_value_report(
 ) -> str:
     """
     Market-value report for 1..MAX_PLAYERS named players:
-      - transposed table (Field × players, same shape as compare's
-        at-a-glance — the citation layer reads it unchanged)
+      - one table row PER PLAYER (Player | Market value | Club) — each
+        player's value is citable via their own name token, never an
+        ambiguous all-players "Market value" pill
       - value-history chart (single or multi-series)
     Fail-soft per player: a missing player or value never blocks the report.
     """
@@ -95,27 +96,22 @@ def market_value_report(
             f"**{', '.join(name for name, _ in resolved)}**.",
             language)
 
-    # Transposed table — one column per player, same Field/Value shape as
-    # compare's at-a-glance so [[Market value]] citations resolve.
-    header = "| Field | " + " | ".join(name for name, _ in resolved) + " |"
-    sep = "|---" + "|---" * len(resolved) + "|"
-    value_cells, club_cells = [], []
-    for _, enr in resolved:
-        if enr:
-            mv = enr["current"]
-            value_cells.append(
-                f"{_fmt_eur(mv['value_eur'])} (Transfermarkt, {mv['date_str']})")
-            club_cells.append(mv.get("club") or "—")
-        else:
-            value_cells.append("—")
-            club_cells.append("—")
+    # One row per player — the player's name is the citation anchor:
+    # [[L. Lacroix]] renders "L. Lacroix — €800K", unambiguous per player.
     value_lbl = _t("Market value", "Valeur marchande", language)
     club_lbl = _t("Club", "Club", language)
-    table_md = "\n".join([
-        header, sep,
-        f"| **{value_lbl}** | " + " | ".join(value_cells) + " |",
-        f"| **{club_lbl}** | " + " | ".join(club_cells) + " |",
-    ])
+    header = f"| {_t('Player', 'Joueur', language)} | {value_lbl} | {club_lbl} |"
+    sep = "|---|---|---|"
+    rows = []
+    for name, enr in resolved:
+        if enr:
+            mv = enr["current"]
+            rows.append(
+                f"| **{name}** | {_fmt_eur(mv['value_eur'])} "
+                f"(Transfermarkt, {mv['date_str']}) | {mv.get('club') or '—'} |")
+        else:
+            rows.append(f"| **{name}** | — | — |")
+    table_md = "\n".join([header, sep] + rows)
     title = _t("### 💰 Market Values", "### 💰 Valeurs marchandes", language)
 
     # History chart: single-series for one player, multi-series beyond.
