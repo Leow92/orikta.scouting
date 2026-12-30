@@ -35,3 +35,6 @@ test_groq.py
 # --- Local task list (not tracked) ---
 TODOs.md
 evals/.gate_scores_cache.json
+
+# --- Eval run outputs (regenerate with evals/run_rewrite_eval.py) ---
+evals/rewrite_fidelity_results/

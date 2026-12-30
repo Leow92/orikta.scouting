@@ -124,7 +124,9 @@ class TestSingleToolDispatch:
         assert response == "report"
         assert language == "English"
 
-    def test_analyze_receives_players_language_skip_llm_user_query(self):
+    def test_analyze_receives_players_language_user_query(self):
+        """Tools are data-only: no skip_llm kwarg — the flag only controls
+        the terminal synthesis in _deliver."""
         with patch("agents.router.analyze_player", return_value="ok") as mock:
             _route("Is Bellingham good enough for a CL side?",
                    [_analyze_turn("Bellingham"), _fa(["s1"])], skip_llm=True)
@@ -132,7 +134,7 @@ class TestSingleToolDispatch:
         args, kwargs = mock.call_args
         assert args[0] == ["Bellingham"]
         assert kwargs["language"] == "English"
-        assert kwargs["skip_llm"] is True
+        assert "skip_llm" not in kwargs
         assert kwargs["user_query"] == "Is Bellingham good enough for a CL side?"
 
     def test_compare_dispatch(self):

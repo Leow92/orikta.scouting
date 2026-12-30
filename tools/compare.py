@@ -23,13 +23,13 @@ from tools.grading import (
     PLAY_STYLE_PRESETS, PLAY_STYLE_PRETTY,
 )
 from tools.similar import _profile_sim
-from utils.llm_analysis_comparison import compare_llm_workflow
+
 from utils.lang import _is_fr
 import utils.pipeline_log as pipeline_log
-from prompts.lang import glossary_block as _glossary_block_for
+
 from ui.graph import create_spider_graph_duo
-from requests.exceptions import ReadTimeout
-from utils.llm_client import llm_chat
+
+
 
 # -----------------------------
 # Deterministic helpers
@@ -272,14 +272,7 @@ def _fetch_player(name: str, language: str = "English") -> dict:
         "season":          season,
     }
 
-# -----------------------------
-# LLM streaming
-# -----------------------------
-def _call_twice(prompt_text: str, language: str) -> str:
-    try:
-        return llm_chat(prompt_text, language)
-    except ReadTimeout:
-        return llm_chat(prompt_text, language)
+
 
 def _photos_header_html(url_a: str, name_a: str, url_b: str, name_b: str) -> str:
     return (
@@ -299,7 +292,6 @@ def compare_players(
     target_role: str | None = None,
     styles: list[str] | None = None,
     style_influence: float = 0,
-    skip_llm: bool = False,
     user_query: str = "",
 ) -> str:
     """
@@ -499,44 +491,12 @@ def compare_players(
 {aligned_diff_md}
 """
 
-        # Glossary
-        present_metrics = []
-        for md in (scout_pct_A + "\n" + scout_pct_B).splitlines():
-            if md.startswith("|") and not md.startswith("|---"):
-                parts = [p.strip() for p in md.strip("|").split("|")]
-                if parts:
-                    present_metrics.append(parts[0])
-        glossary_block = _glossary_block_for(language, list(dict.fromkeys(present_metrics)))
-
         pipeline_log.log(f"[compare] Style head-to-head computed ({len(styles)} styles), best: {best_style_label}", level="success")
 
-        if skip_llm:
-            pipeline_log.log("[compare] Fast preview mode — skipping LLM narrative", level="success")
-            return header_md + SEPARATOR + data_md + "\n\n> ⚡ **Fast preview:** LLM analysis skipped."
-
-        pipeline_log.log("[compare] Calling LLM for comparison narrative…")
-        compare_llm_md = compare_llm_workflow(
-            A_name=A_name, B_name=B_name,
-            language=language,
-            A_season=A["season"], A_team=A["team_name"], A_league=A["league_name"],
-            B_season=B["season"], B_team=B["team_name"], B_league=B["league_name"],
-            role_label=role_label,
-            style_label=best_style_label,
-            style_influence=style_influence,
-            scout_md_A=scout_pct_A, scout_md_B=scout_pct_B,
-            trend_md_A=A["trend_block_md"], trend_md_B=B["trend_block_md"],
-            aligned_diff_md=aligned_diff_md,
-            similarity_0_100=similarity,
-            grade_A=grade_A.final_score,
-            grade_B=grade_B.final_score,
-            grade_winner=grade_winner,
-            glossary_block=glossary_block,
-            call_fn=_call_twice,
-            user_query=user_query,
-        )
-
-        pipeline_log.log("[compare] Report generation complete", level="success")
-        return header_md + SEPARATOR + compare_llm_md + SEPARATOR + data_md
+        # Data-only output — the answer layer (router terminal) is the
+        # single writer; tools never call the LLM themselves.
+        pipeline_log.log("[compare] Data assembly complete (no tool narrative)", level="success")
+        return header_md + SEPARATOR + data_md
 
     except Exception as e:
         pipeline_log.log(f"[compare] Unhandled error: {e}", level="error")

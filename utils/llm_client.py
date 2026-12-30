@@ -105,8 +105,10 @@ def _record_call(kind: str, model: str, obj, latency_ms: float) -> None:
 # Provider implementations — narrative                                 #
 # ------------------------------------------------------------------ #
 def _chat_groq(user_content: str, language: str, model: str,
-               temperature: float = 0.6, kind: str = "narrative") -> str:
+               temperature: float = 0.6, kind: str = "narrative",
+               json_mode: bool = False) -> str:
     try:
+        fmt = {"type": "json_object"} if json_mode else None
         stream = _groq_client().chat.completions.create(
             model=model,
             messages=[
@@ -116,6 +118,7 @@ def _chat_groq(user_content: str, language: str, model: str,
             temperature=temperature,
             max_tokens=7000,
             stream=True,
+            **({"response_format": fmt} if fmt else {}),
         )
         chunks = []
         event_count = 0
@@ -144,6 +147,7 @@ def _chat_groq(user_content: str, language: str, model: str,
                 temperature=temperature,
                 max_tokens=1500,
                 stream=False,
+                **({"response_format": fmt} if fmt else {}),
             )
             result = (resp.choices[0].message.content or "").strip()
 
@@ -158,7 +162,8 @@ def _chat_groq(user_content: str, language: str, model: str,
 
 
 def _chat_mistral(user_content: str, language: str, model: str,
-                  temperature: float = 0.6, kind: str = "narrative") -> str:
+                  temperature: float = 0.6, kind: str = "narrative",
+                  json_mode: bool = False) -> str:
     try:
         kwargs: dict = dict(
             model=model,
@@ -176,6 +181,8 @@ def _chat_mistral(user_content: str, language: str, model: str,
             kwargs["max_tokens"] = 8000
         else:
             kwargs["temperature"] = temperature
+        if json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
         t0 = time.perf_counter()
         resp = _mistral_client().chat.complete(**kwargs)
         _record_call(kind, model, resp, (time.perf_counter() - t0) * 1000)
@@ -212,10 +219,14 @@ def _route_mistral(messages: list, max_tokens: int = 256) -> str:
         max_tokens=max_tokens,
     )
     if _is_reasoning_model(MISTRAL_ROUTER_MODEL):
-        kwargs["reasoning_effort"] = "low"
-        # Reasoning tokens share the completion budget — 512 can be consumed
-        # entirely by thinking, leaving no room for the JSON itself.
-        kwargs["max_tokens"] = max(max_tokens, 2000)
+        kwargs["reasoning_effort"] = os.getenv(
+            "ORIKTA_ROUTER_REASONING_EFFORT", "low")
+        # Reasoning tokens share the completion budget — a small cap gets
+        # consumed entirely by thinking, leaving no room for the JSON itself
+        # (observed: empty responses on later turns with two observations in
+        # context → "Malformed JSON twice" → forced termination). 4000 gives
+        # the thinking room to finish; the cap is a ceiling, not a target.
+        kwargs["max_tokens"] = max(max_tokens, 4000)
     else:
         kwargs["temperature"] = 0
     t0 = time.perf_counter()
@@ -294,18 +305,22 @@ def _chat_groq_stream(user_content: str, language: str, model: str,
 
 
 def llm_chat(user_content: str, language: str, model: str | None = None,
-             temperature: float = 0.6, kind: str = "narrative") -> str:
+             temperature: float = 0.6, kind: str = "narrative",
+             json_mode: bool = False) -> str:
     """Narrative LLM call. Dispatches to the active provider (LLM_PROVIDER).
     Default temperature 0.6 — these are factual scouting reports, not
     creative writing; higher values produce invented vocabulary.
-    `kind` labels the telemetry record (narrative / rewriter / answer)."""
+    `kind` labels the telemetry record (narrative / rewriter / answer).
+    `json_mode` requests a JSON-object response (used by the rewriter)."""
     resolved = model or ACTIVE_NARRATIVE_MODEL
     pipeline_log.log(f"[narrative] Calling LLM narrative ({LLM_PROVIDER}/{resolved})…")
     if LLM_PROVIDER == "mistral":
         return _chat_mistral(user_content, language, resolved,
-                            temperature=temperature, kind=kind)
+                            temperature=temperature, kind=kind,
+                            json_mode=json_mode)
     return _chat_groq(user_content, language, resolved,
-                      temperature=temperature, kind=kind)
+                      temperature=temperature, kind=kind,
+                      json_mode=json_mode)
 
 
 def llm_chat_stream(user_content: str, language: str, model: str | None = None,

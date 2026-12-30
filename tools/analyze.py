@@ -12,7 +12,7 @@ from utils.percentile_engine import (
     build_scout_df, build_profile, get_position_str,
     build_season_comparison,
 )
-from utils.llm_analysis_player import analyze_single_player_workflow
+
 from tools.grading import (
     compute_grade_for_positions_and_styles,
     compute_grade,
@@ -349,7 +349,6 @@ def analyze_player(
     language: str = "English",
     styles: list[str] | None = None,
     style_strength: float = 0,
-    skip_llm: bool = False,
     include_similar: bool = True,
     user_query: str = "",
 ) -> str:
@@ -682,57 +681,11 @@ def analyze_player(
         else:
             pipeline_log.log("[analyze] Similar players feature disabled (include_similar=False)", level="info")
 
-        # ---- 12. Fast preview (skip LLM) ----
-        if skip_llm:
-            pipeline_log.log("[analyze] Fast preview mode — skipping LLM narrative", level="success")
-            return _md(f"""
-{player_photo_html}
-{presentation_md}
-{spider_graph_html}
-{SEPARATOR}
-{scout_md_title}
-{scout_md}
-{SEPARATOR}
-{multi_md}
-{SEPARATOR}
-{similar_md}
-{SEPARATOR}
-{std2_md}
-""")
-
-        # ---- 13. LLM analysis ----
-        pipeline_log.log("[analyze] Calling LLM for scouting narrative (streaming)…")
-        top_roles_for_llm = [
-            (label_from_pair(*(rk.split(":") if ":" in rk else (rk, None))), round(bd.final_score, 1))
-            for rk, bd in list(per_pos_sorted.items())[:3]
-        ]
-        grade_ctx = {
-            "role": grade_bd.role,
-            "score": round(grade_bd.final_score, 1),
-            "drivers": sorted(grade_bd.matched, key=lambda x: x[2], reverse=True)[:5],
-            "missing": grade_bd.missing[:5],
-            "per_position_top": top_roles_for_llm,
-        }
-
-        llm_text = analyze_single_player_workflow(
-            full_name,
-            scout_df,
-            language=language,
-            grade_ctx=grade_ctx,
-            trend_block_md=trend_block_md,
-            presentation_md=presentation_md,
-            user_query=user_query,
-            season=season,
-            team=team_name,
-            league=league_name,
-        )
-
-        pipeline_log.log("[analyze] Report generation complete", level="success")
+        # ---- 12. Data-only output — the answer layer (router terminal) is
+        # the single writer; tools never call the LLM themselves.
+        pipeline_log.log("[analyze] Data assembly complete (no tool narrative)", level="success")
         return _md(f"""
 {player_photo_html}
-{SEPARATOR}
-{llm_text}
-{SEPARATOR}
 {presentation_md}
 {spider_graph_html}
 {SEPARATOR}

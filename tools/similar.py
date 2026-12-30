@@ -353,7 +353,6 @@ def _similar_players_core(
 def similar_players(
     players: list[str],
     language: str = "English",
-    skip_llm: bool = False,
     user_query: str = "",
     show_photo: bool = True,
     league: str | None = None,

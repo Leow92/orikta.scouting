@@ -661,7 +661,6 @@ def _discover_core(
 def discover_players(
     criteria: dict,
     language: str = "English",
-    skip_llm: bool = False,
     user_query: str = "",
     show_photo: bool = True,
 ) -> str:
