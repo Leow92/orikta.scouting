@@ -80,3 +80,31 @@ class TestRouterV05Rules:
         # full-name examples keep both parts
         assert '"players":["Rayan Cherki"]' in p
         assert '"players":["Kylian Mbappe","Lamine Yamal"]' in p
+
+
+class TestMarketValueTool:
+    """The market_value tool (Transfermarkt) must be documented for the
+    orchestrator: tool block, action enum, arg count, routing guidance."""
+
+    def test_tool_documented(self):
+        p = _router_prompt()
+        assert "**market_value**" in p
+        assert "Transfermarkt" in p
+        assert "up to 6 in ONE call" in p
+
+    def test_action_enum_includes_market_value(self):
+        p = _router_prompt()
+        assert '"trend" | "market_value" | "final_answer"' in p
+
+    def test_tool_count_updated(self):
+        p = _router_prompt()
+        assert "eight data tools" in p
+        assert "seven data tools" not in p
+
+    def test_routing_guidance(self):
+        """Direct value questions go to market_value; full evaluation to
+        analyze; two-player head-to-head stays with compare."""
+        p = _router_prompt()
+        assert "market value / transfer value / price" in p
+        assert "For a full evaluation use analyze" in p
+        assert "use compare (it already includes market values)" in p

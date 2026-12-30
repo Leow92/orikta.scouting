@@ -400,6 +400,50 @@ def create_market_value_figure(
     return fig
 
 
+_MV_SERIES_COLORS = [
+    (PALETTE["sky"], "rgba(86,180,233,0.15)"),
+    (PALETTE["orange"], "rgba(230,159,0,0.15)"),
+    (PALETTE["green"], "rgba(0,158,115,0.15)"),
+    (PALETTE["purple"], "rgba(204,121,167,0.15)"),
+    (PALETTE["vermillion"], "rgba(213,94,0,0.15)"),
+    (PALETTE["blue"], "rgba(0,114,178,0.15)"),
+]
+
+
+def create_market_value_figure_multi(
+    series: list[tuple[str, List[dict]]],
+    language: str,
+    months: int = 18,
+) -> go.Figure | None:
+    """N-player market-value chart on shared axes — `series` is
+    (player_name, history) pairs; players without a plottable history are
+    skipped.  None when nothing plots."""
+    plottable: list[tuple[str, List[dict]]] = []
+    recent = False
+    for name, history in series:
+        if not history:
+            continue
+        pts, rec = _mv_window(history, months)
+        if len(pts) >= 2:
+            plottable.append((name, pts))
+            recent = recent or rec
+    if not plottable:
+        return None
+    if str(language).lower().startswith("fr"):
+        title = (f"Valeur marchande — {months} derniers mois" if recent
+                 else "Valeur marchande — historique récent")
+    else:
+        title = (f"Market value — last {months} months" if recent
+                 else "Market value — recent history")
+    fig = go.Figure()
+    for i, (name, pts) in enumerate(plottable):
+        color, fill = _MV_SERIES_COLORS[i % len(_MV_SERIES_COLORS)]
+        fig.add_trace(_mv_traces(pts, name, color, fill))
+    fig.update_layout(**_mv_layout(title))
+    fig.update_layout(height=280)
+    return fig
+
+
 def create_market_value_figure_duo(
     history_a: List[dict],
     history_b: List[dict],
@@ -408,26 +452,7 @@ def create_market_value_figure_duo(
     language: str,
     months: int = 18,
 ) -> go.Figure | None:
-    """Two-player market-value step chart on shared axes."""
-    pts_a, recent_a = _mv_window(history_a, months) if history_a else ([], False)
-    pts_b, recent_b = _mv_window(history_b, months) if history_b else ([], False)
-    if len(pts_a) < 2 and len(pts_b) < 2:
-        return None
-    if str(language).lower().startswith("fr"):
-        title = (f"Valeur marchande — {months} derniers mois"
-                 if recent_a or recent_b
-                 else "Valeur marchande — historique récent")
-    else:
-        title = (f"Market value — last {months} months"
-                 if recent_a or recent_b
-                 else "Market value — recent history")
-    fig = go.Figure()
-    if len(pts_a) >= 2:
-        fig.add_trace(_mv_traces(pts_a, name_a, PALETTE["sky"],
-                                 "rgba(86,180,233,0.15)"))
-    if len(pts_b) >= 2:
-        fig.add_trace(_mv_traces(pts_b, name_b, PALETTE["orange"],
-                                 "rgba(230,159,0,0.15)"))
-    fig.update_layout(**_mv_layout(title))
-    fig.update_layout(height=280)
-    return fig
+    """Two-player market-value chart on shared axes."""
+    return create_market_value_figure_multi(
+        [(name_a, history_a), (name_b, history_b)],
+        language, months=months)

@@ -22,6 +22,7 @@ from tools.similar import similar_players
 from tools.discover import discover_players
 from tools.shortlist import shortlist
 from tools.trend import trend_players
+from tools.market_value import market_value_report
 from prompts.render import render
 from utils.api_football import _normalize_name, current_season
 from utils.llm_client import (llm_route, llm_chat, llm_chat_stream,
@@ -36,7 +37,8 @@ MAX_TOOL_CALLS = 4       # tool executions per query
 OBSERVATION_CHAR_CAP = 4000
 SEPARATOR = "\n\n---\n\n"
 
-_TOOL_ACTIONS = ("analyze", "compare", "grade", "similar", "discover", "shortlist", "trend")
+_TOOL_ACTIONS = ("analyze", "compare", "grade", "similar", "discover", "shortlist", "trend",
+                 "market_value")
 
 # ------------------------------------------------------------------ #
 # LLM turn                                                             #
@@ -185,6 +187,13 @@ def _run_tool(
                 return _no_player_msg(language)
             pipeline_log.log(f"[router] Tool: trend → {players[:1]}")
             return trend_players(players[:1], language=language)
+        if action == "market_value":
+            if not players:
+                return _no_player_msg(language)
+            pipeline_log.log(f"[router] Tool: market_value → {players}")
+            return market_value_report(
+                players, language=language, user_query=user_query,
+            )
         return f"⚠️ Unknown tool: {action}"
     except Exception as e:
         pipeline_log.log(f"[router] Tool {action} crashed: {e}", level="error")

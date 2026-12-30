@@ -973,3 +973,88 @@ class TestAnswerSynthesis:
         with patch("agents.router._synthesize_answer", return_value=""):
             response, _ = _route("Hello there", [_fa([])])
         assert "scouting" in response.lower()
+
+
+# ---------------------------------------------------------------------------
+# Market-value tool — dispatch, multi-player single call, name guard
+# ---------------------------------------------------------------------------
+
+class TestMarketValueDispatch:
+
+    def test_single_player_dispatch(self):
+        """'What is Haaland's market value?' → one market_value call."""
+        turns = [_turn("market_value", {"players": ["Haaland"]}), _fa(["s1"])]
+        with patch("agents.router.market_value_report",
+                   return_value="VALUE REPORT") as mock:
+            response, _ = _route("What is Haaland's market value?", turns)
+
+        mock.assert_called_once()
+        args, kwargs = mock.call_args
+        assert args[0] == ["Haaland"]
+        assert kwargs["language"] == "English"
+        assert response == "VALUE REPORT"
+
+    def test_five_players_one_call(self):
+        """A 5-player value comparison is ONE market_value call — the tool
+        takes the full list, the budget is never touched."""
+        names = ["Haaland", "Mbappe", "Bellingham", "Pedri", "Yamal"]
+        turns = [_turn("market_value", {"players": names}), _fa(["s1"])]
+        with patch("agents.router.market_value_report",
+                   return_value="TABLE") as mock:
+            response, _ = _route(
+                "Compare the market values of Haaland, Mbappe, Bellingham, "
+                "Pedri and Yamal", turns)
+
+        mock.assert_called_once()
+        args, _ = mock.call_args
+        assert args[0] == names
+        assert response == "TABLE"
+
+    def test_observation_sanitized_for_orchestrator(self):
+        """The chart markup is stripped from the observation the orchestrator
+        sees; the user still gets the full output with the chart."""
+        tool_output = "VALUE TABLE\n<!--PLOTLY_START--><script>x()</script><!--PLOTLY_END-->"
+        turns = [_turn("market_value", {"players": ["Haaland"]}), _fa(["s1"])]
+        with patch("agents.router.market_value_report",
+                   return_value=tool_output):
+            response, _ = _route("What is Haaland's market value?", turns)
+
+        assert "PLOTLY_START" in response          # user keeps the chart
+        assert "VALUE TABLE" in response
+
+    def test_invented_name_rejected_then_recovers(self):
+        """The name provenance guard covers market_value too: a name absent
+        from query and observations is rejected; the retry with a legitimate
+        name passes and the rejected call consumed no source ID."""
+        turns = [
+            _turn("market_value", {"players": ["Haaland", "Invented Guy"]}),
+            _turn("market_value", {"players": ["Haaland"]}),
+            _fa(["s1"]),
+        ]
+        with patch("agents.router.market_value_report",
+                   return_value="VALUE REPORT") as mock:
+            response, _ = _route("What is Haaland's market value?", turns)
+
+        mock.assert_called_once()
+        args, _ = mock.call_args
+        assert args[0] == ["Haaland"]
+        assert response == "VALUE REPORT"
+
+    def test_chained_after_discover(self):
+        """discover → market_value on the shortlist's names → both sources."""
+        turns = [
+            _discover_turn({"position": "striker"}),
+            _turn("market_value", {"players": ["Top Scorer", "Runner Up"]}),
+            _fa(["s1", "s2"]),
+        ]
+        with patch("agents.router.discover_players",
+                   return_value="| 1 | Top Scorer | |\n| 2 | Runner Up | |"), \
+             patch("agents.router.market_value_report",
+                   return_value="VALUES") as mock_mv:
+            response, _ = _route(
+                "Find the best strikers and compare their market values", turns)
+
+        mock_mv.assert_called_once()
+        args, _ = mock_mv.call_args
+        assert args[0] == ["Top Scorer", "Runner Up"]
+        assert response == "| 1 | Top Scorer | |\n| 2 | Runner Up | |" + SEPARATOR + "VALUES"
