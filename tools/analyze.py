@@ -22,6 +22,7 @@ from tools.grading import (
     PLAY_STYLE_PRESETS,
     PLAY_STYLE_PRETTY,
     SUBROLES_BY_BASE,
+    _build_role_weights,
 )
 from utils.lang import _is_fr
 from ui.graph import create_spider_graph
@@ -629,6 +630,12 @@ def analyze_player(
         )
         is_gk = "gk" in role_hint.lower()
         metric_index = _gk_ordered_index(display_df) if is_gk else list(display_df.index)
+        # Hide metrics that carry no weight for this role — the table shows
+        # the position-relevant profile, not every stat API-football returns.
+        _, _role_W = _build_role_weights(role_hint, None)
+        _weighted = [m for m in metric_index if m in _role_W]
+        if _weighted:
+            metric_index = _weighted
         _scout_rows = ["| Metric | Per90 | Percentile |", "|---|---:|---:|"]
         for _metric in metric_index:
             if _metric not in display_df.index:

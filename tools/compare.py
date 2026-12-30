@@ -398,6 +398,8 @@ def compare_players(
         details = []
         for m in common_idx:
             w     = float(W_default.get(m, 0.0))
+            if w <= 0:
+                continue  # null weight for this role — not a role-critical diff
             a_raw = float(A_p[m]); b_raw = float(B_p[m])
             a = _invert_if_negative(m, a_raw)
             b = _invert_if_negative(m, b_raw)
@@ -469,6 +471,19 @@ def compare_players(
             f"| {_t('Score /100', 'Score /100', language)} | {score_A_str} | {score_B_str} |\n"
             f"| {_t('Edge', 'Avantage', language)} | | **{grade_winner}** |\n"
         )
+        # Coverage note: a grade computed from fewer weighted metrics is
+        # less reliable — say so instead of silently renormalizing.
+        _cov = []
+        for _nm, _bd in ((A_name, grade_A), (B_name, grade_B)):
+            _tot = len(_bd.matched) + len(_bd.missing)
+            if _bd.missing and _tot:
+                _cov.append(
+                    f"{_nm}: {len(_bd.matched)}/{_tot} "
+                    f"({', '.join(_bd.missing[:3])})"
+                )
+        if _cov:
+            cov_lbl = _t("Weighted metrics missing", "Métriques pondérées absentes", language)
+            grade_md += f"\n_{cov_lbl} — {' · '.join(_cov)}_\n"
 
         header_md = f"""
 {title}

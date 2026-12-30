@@ -2,7 +2,7 @@
 
 import plotly.graph_objects as go
 import pandas as pd
-from typing import List
+from typing import Dict, List
 import numpy as np
 
 from tools.grading import (
@@ -41,11 +41,22 @@ THEME = {
     "legend_bg": "rgba(255,255,255,0.9)"      # semi-transparent white box
 }
 
+# Zero-weight in the grade but position-relevant for the profile picture:
+# shown on the radar (when present in the scout df) so the shape isn't
+# limited to the weighted metric set.
+PROFILE_EXTRAS: Dict[str, List[str]] = {
+    "fw": ["Pass Completion %", "Fouls Drawn per 90"],
+    "mf": ["Shots per 90", "Fouls Drawn per 90"],
+    "df": ["Goals per 90", "Fouls Drawn per 90"],
+    "gk": ["Saves per 90"],
+}
+
 def _get_role_metrics(role_hint: str) -> List[str]:
     base, sub = _normalize_role(role_hint)
     metrics = list(DEFAULT_WEIGHTS.get(base, {}).keys())
     if sub and sub in SUBROLE_WEIGHTS:
         metrics.extend(list(SUBROLE_WEIGHTS[sub].keys()))
+    metrics.extend(PROFILE_EXTRAS.get(base, []))
     return list(dict.fromkeys(metrics))
 
 def create_spider_graph(
