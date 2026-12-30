@@ -254,8 +254,8 @@ async function loadSystem() {
   const m = d.memory || {}, p = d.process || {}, dk = d.disk || {},
         ld = d.load || {};
   const cards = [
-    ["memory", pct(m.percent), `${mb(m.used_mb)} / ${mb(m.total_mb)}`],
-    ["process rss", mb(p.rss_mb), num(p.threads, " threads")],
+    ["memory", pct(m.percent), `${mb(m.used_mb)} / ${mb(m.total_mb)} · ${mb(m.available_mb)} free`],
+    ["process rss", mb(p.rss_mb), `${num(p.threads, " threads")} · uss ${mb(p.uss_mb)}`],
     ["cpu", pct(p.cpu_percent), `load ${num(ld.load1, " / " + num(ld.load5))}`],
     ["uptime", up(d.uptime_s), `disk ${pct(dk.percent)} (${gb(dk.used_gb)})`],
   ];
@@ -264,6 +264,10 @@ async function loadSystem() {
       <div class="v" style="font-size:18px">${v}</div>
       <div class="s">${s}</div></div>`).join("");
   const rows = [
+    ["memory available", mb(m.available_mb)],
+    ["swap", `${mb(m.swap_used_mb)} used of ${mb(m.swap_total_mb)} (${pct(m.swap_percent)})`],
+    ["process uss (private)", mb(p.uss_mb)],
+    ["gc objects", num((d.gc || {}).objects)],
     ["disk", `${gb(dk.used_gb)} used of ${gb(dk.total_gb)} (${pct(dk.percent)})`],
     ["load average", [ld.load1, ld.load5, ld.load15].map(x => num(x)).join(" / ")],
     ["open fds", num(p.fds)],

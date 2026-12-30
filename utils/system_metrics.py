@@ -28,6 +28,12 @@ def _process_metrics() -> dict:
                 "threads": p.num_threads(),
                 "fds": p.num_fds() if os.name != "nt" else None,
             }
+            # private memory (excludes shared libs); not supported everywhere
+            try:
+                full = p.memory_full_info()
+                out["uss_mb"] = round(full.uss / 1024 / 1024, 1)
+            except (psutil.AccessDenied, AttributeError):
+                out["uss_mb"] = None
         # interval > 0 samples over a window; interval=None would read 0.0
         # on the first call after process start.
         out["cpu_percent"] = p.cpu_percent(interval=0.1)
@@ -46,9 +52,14 @@ def _process_metrics() -> dict:
 def _memory_metrics() -> dict:
     if psutil is not None:
         vm = psutil.virtual_memory()
+        sw = psutil.swap_memory()
         return {"total_mb": round(vm.total / 1024 / 1024, 1),
                 "used_mb": round(vm.used / 1024 / 1024, 1),
-                "percent": vm.percent}
+                "available_mb": round(vm.available / 1024 / 1024, 1),
+                "percent": vm.percent,
+                "swap_total_mb": round(sw.total / 1024 / 1024, 1),
+                "swap_used_mb": round(sw.used / 1024 / 1024, 1),
+                "swap_percent": sw.percent}
     try:
         page = os.sysconf("SC_PAGE_SIZE")
         total = os.sysconf("SC_PHYS_PAGES") * page
@@ -78,10 +89,13 @@ def snapshot() -> dict:
         load1, load5, load15 = os.getloadavg()
     except (AttributeError, OSError):
         pass
+    import gc
     return {
         "uptime_s": int(time.time() - _STARTED_AT),
         "process": proc,
         "memory": _memory_metrics(),
+        "gc": {"objects": len(gc.get_objects()),
+               "garbage": len(gc.garbage)},
         "disk": _disk_metrics(),
         "load": {"load1": round(load1, 2) if load1 is not None else None,
                  "load5": round(load5, 2) if load5 is not None else None,
