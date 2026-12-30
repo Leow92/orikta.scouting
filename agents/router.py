@@ -128,7 +128,6 @@ def _run_tool(
     action: str,
     args: dict,
     language: str,
-    skip_llm: bool,
     user_query: str,
 ) -> str:
     """Execute one tool with validated arguments.  Invalid arguments and
@@ -141,14 +140,14 @@ def _run_tool(
                 return _no_player_msg(language)
             pipeline_log.log(f"[router] Tool: analyze → {players[:1]}")
             return analyze_player(
-                players[:1], language=language, skip_llm=skip_llm, user_query=user_query,
+                players[:1], language=language, user_query=user_query,
             )
         if action == "compare":
             if len(players) < 2:
                 return _compare_needs_two(language)
             pipeline_log.log(f"[router] Tool: compare → {players[:2]}")
             return compare_players(
-                players[:2], language=language, skip_llm=skip_llm, user_query=user_query,
+                players[:2], language=language, user_query=user_query,
             )
         if action == "grade":
             if not players:
@@ -163,14 +162,14 @@ def _run_tool(
                 return _no_player_msg(language)
             pipeline_log.log(f"[router] Tool: similar → {players[:1]} (league={args.get('league')})")
             return similar_players(
-                players[:1], language=language, skip_llm=skip_llm, user_query=user_query,
+                players[:1], language=language, user_query=user_query,
                 league=args.get("league"),
             )
         if action == "discover":
             criteria = args.get("criteria") or {}
             pipeline_log.log(f"[router] Tool: discover → {criteria}")
             return discover_players(
-                criteria, language=language, skip_llm=skip_llm, user_query=user_query,
+                criteria, language=language, user_query=user_query,
             )
         if action == "shortlist":
             op = args.get("operation") or "view"
@@ -324,7 +323,7 @@ def _synthesize_answer(
             level="warning",
         )
         context = context[:12000] + "\n…(truncated)"
-    prompt = render("answer_v0.3.j2", user_query=user_query, sources=context) \
+    prompt = render("answer_v0.4.j2", user_query=user_query, sources=context) \
         + _today_context()
     answer = ""
     try:
@@ -434,6 +433,7 @@ def route_query(user_query: str, skip_llm: bool = False,
     language = "English"
     tool_calls = 0
     observations_text = ""   # accumulated observations, for the name guard
+    empty_selection_corrected = False  # one corrective retry for [] selections
 
     for turn_no in range(MAX_TURNS):
         t_turn = time.perf_counter()
@@ -499,6 +499,27 @@ def route_query(user_query: str, skip_llm: bool = False,
                                 "Return a corrected final_answer."),
                 })
                 continue
+            # Empty selection while successful observations exist → the model
+            # sometimes wobbles on grade outputs and drops the deliverable.
+            # One corrective retry (mechanical, like source-ID validation);
+            # if it insists, the selection stands.
+            if (not ids and outputs and not empty_selection_corrected
+                    and any(not o.startswith("⚠️") and o.strip() for o in outputs)):
+                empty_selection_corrected = True
+                pipeline_log.log(
+                    "[router] final_answer selected [] with successful "
+                    "observations — asking to correct", level="warning")
+                trace.add("empty_selection_error", turn=turn_no + 1)
+                messages.append({"role": "assistant", "content": json.dumps(routing)})
+                messages.append({
+                    "role": "user",
+                    "content": ("⚠️ Rejected final_answer: you selected no sources "
+                                "but successful tool observations exist. Select the "
+                                "source IDs that answer the question — an empty list "
+                                "is only for guidance/clarification replies or when "
+                                "every observation failed."),
+                })
+                continue
             selected = list(ids)
             by_id = dict(zip(source_ids, range(len(source_ids))))
             sel_outputs = [outputs[by_id[s]] for s in selected]
@@ -550,7 +571,7 @@ def route_query(user_query: str, skip_llm: bool = False,
             t_tool = time.perf_counter()
             observation = _run_tool(
                 action, args,
-                language=language, skip_llm=skip_llm, user_query=user_query,
+                language=language, user_query=user_query,
             )
             sid = f"s{len(outputs) + 1}"
             trace.add("tool_call", action=action, args=args, source_id=sid,

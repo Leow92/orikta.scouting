@@ -74,6 +74,10 @@ _SCOPE_H0_HAND = [
     # compare
     "Compare Mbappe vs Yamal",
     "Comparer Bellingham et Pedri",
+    # obscure-name & same-player comparisons (production false positive)
+    "compare De Lange et Safonov",
+    "compare Safonov with Safonov",
+    "Compare Buongiorno et Hjulmand",
     "Who's the better fit between Saliba and Upamecano?",
     "Who would you rather sign, Doué or Olise?",
     "Head-to-head: Rodri vs Palhinha",
@@ -411,6 +415,38 @@ _SCOPE_H0_TEMPLATES = [
     ("fr-club-affil-{p}", "Pour quel club joue {p} actuellement ?", [
         "Rayan Cherki", "Bradley Barcola", "Warren Zaïre-Emery",
         "Christopher Nkunku", "Alexandre Lacazette", "Maghnes Akliouche",
+    ]),
+    # obscure-name comparisons (production false positive: "compare De Lange
+    # et Safonov" — every prior comparison example used star names, so
+    # unfamiliar names pushed the scorer into its uncertainty band)
+    ("cmp-obscure-and-{pair}", "Compare {a} and {b}", [
+        ("Zeno Debast", "Arthur Theate"), ("Matz Sels", "Wout Faes"),
+        ("Maxim De Cuyper", "Timothy Castagne"),
+        ("Alessandro Buongiorno", "Morten Hjulmand"),
+        ("Andreas Schjelderup", "Hakon Evjen"), ("Koen De Lange", "Matvey Safonov"),
+    ]),
+    ("cmp-obscure-et-{pair}", "Compare {a} et {b}", [
+        ("Debast", "Theate"), ("Sels", "Faes"), ("De Cuyper", "Castagne"),
+        ("Buongiorno", "Hjulmand"), ("Schjelderup", "Evjen"),
+        ("De Lange", "Safonov"), ("Safonov", "De Lange"),
+    ]),
+    ("cmp-obscure-vs-{pair}", "compare {a} vs {b}", [
+        ("Theate", "Debast"), ("Faes", "Sels"), ("Hjulmand", "Buongiorno"),
+        ("Evjen", "Schjelderup"), ("Safonov", "De Lange"),
+    ]),
+    ("cmp-mixed-{pair}", "Compare {a} et {b}", [
+        ("Mbappé", "De Lange"), ("Bellingham", "Hjulmand"),
+        ("Haaland", "Evjen"), ("Safonov", "Donnarumma"),
+    ]),
+    # same-player comparisons — harmless, must pass
+    ("cmp-self-with-{p}", "compare {p} with {p}", [
+        "Safonov", "De Lange", "Saliba", "Bellingham",
+    ]),
+    ("cmp-self-vs-{p}", "Compare {p} vs {p}", [
+        "Debast", "Mbappé", "Theate",
+    ]),
+    ("cmp-self-avec-{p}", "compare {p} avec {p}", [
+        "Sels", "Cherki",
     ]),
 ]
 

@@ -15,8 +15,7 @@ const state = {
   messages: [],                       // {role, content(raw), elapsed, mode, logs}
   conversationId: null,
   busy: false,
-  fastPreview: localStorage.getItem("orikta_fast") === "1",
-  verbose: localStorage.getItem("orikta_verbose") === "1",
+
 };
 
 const SUGGESTIONS = [
@@ -346,28 +345,19 @@ function appendStatus() {
   const thinking = el("span", "thinking", "Orikta — starting…");
   head.appendChild(thinking);
   div.appendChild(head);
-  const logs = el("pre", null, "");
-  logs.hidden = !state.verbose;
-  div.appendChild(logs);
   messagesEl.appendChild(div);
   scrollBottom();
-  return { div, thinking, logs };
+  return { div, thinking };
 }
 
 function updateStatus(status, ev) {
   status.thinking.innerHTML = ev.thinking || "Orikta — working…";
-  if (state.verbose && ev.logs && ev.logs.length) {
-    status.logs.hidden = false;
-    status.logs.textContent = fmtLogs(ev.logs);
-    status.logs.scrollTop = status.logs.scrollHeight;
-  }
   scrollBottom();
 }
 
 function renderError(status, message) {
   status.div.classList.add("error");
   status.thinking.textContent = "Failed — " + message;
-  status.logs.hidden = true;
 }
 
 // ------------------------------------------------------------------ //
@@ -395,7 +385,7 @@ async function send(text) {
       body: JSON.stringify({
         message: text,
         history,
-        fast_preview: state.fastPreview,
+
         conversation_id: conversationIdAtSend,
       }),
     });
@@ -540,17 +530,6 @@ function bindEvents() {
     inputEl.value = "";
     autoGrow();
     send(v);
-  });
-
-  $("fastPreview").checked = state.fastPreview;
-  $("verboseLogs").checked = state.verbose;
-  $("fastPreview").addEventListener("change", (e) => {
-    state.fastPreview = e.target.checked;
-    localStorage.setItem("orikta_fast", e.target.checked ? "1" : "0");
-  });
-  $("verboseLogs").addEventListener("change", (e) => {
-    state.verbose = e.target.checked;
-    localStorage.setItem("orikta_verbose", e.target.checked ? "1" : "0");
   });
 
   $("newChat").addEventListener("click", () => {

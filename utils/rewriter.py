@@ -7,11 +7,14 @@
 # the explicit player names, using the recent chat history as context.
 #
 # Runs on a small fast model (ministral-8b by default — 3b paraphrased and
-# invented intent in French).  Any failure — API error, empty output,
-# garbage — degrades to the original query, so the rewriter can never
-# break a scouting question.
+# invented intent in French).  Output contract (rewriter_v0.4): a JSON
+# object {"has_references": bool, "standalone_question": str}, so a
+# contract violation is observable instead of silent.  Any failure — API
+# error, empty output, unusable output — degrades to the original query,
+# so the rewriter can never break a scouting question.
 
 from __future__ import annotations
+import json
 import os
 import re
 
@@ -29,7 +32,11 @@ _CITE_MARKER = re.compile(r"\s*\[\d+\]")
 _FRENCH_MARKERS = re.compile(
     r"[àâçéèêëîïôùûüœ]"
     r"|\b(qui|le|la|les|des|une?|et|du|au|aux|avec|pour|dans|est|meilleurs?"
-    r"|buteurs?|passeurs?|joueur|joueurs)\b",
+    r"|buteurs?|passeurs?|joueur|joueurs"
+    # acceptance words — "oui!" carries no other language signal
+    r"|oui|d'accord|daccord|vas-y|vasy|pourquoi pas|ça marche|ca marche"
+    # offer-answer fragments — "sur Schick stp" must not read as English
+    r"|sur|stp|svp|alors|merci|donc|chez|aussi)\b",
     re.IGNORECASE,
 )
 
@@ -46,9 +53,43 @@ def _conversation_block(history: list[dict]) -> str:
         role = "User" if m.get("role") == "user" else "Assistant"
         content = _CITE_MARKER.sub("", (m.get("content") or "").strip())
         if role == "Assistant" and len(content) > _ASSISTANT_CAP:
-            content = content[:_ASSISTANT_CAP].rsplit(" ", 1)[0] + "…"
+            # keep head AND tail — follow-up offers live at the end of the
+            # answer ("Souhaitez-vous une analyse plus poussée…?")
+            half = _ASSISTANT_CAP // 2
+            head = content[:half].rsplit(" ", 1)[0]
+            tail = content[-half:].lstrip()
+            content = f"{head} … {tail}"
         lines.append(f"{role}: {content}")
     return "\n\n".join(lines)
+
+
+REWRITE_PROMPT = "rewriter_v0.4.j2"   # shared with evals/run_rewrite_eval.py
+
+
+def _parse_rewrite_output(raw: str) -> tuple[str | None, bool]:
+    """Parse the rewriter model's output.  Returns (question, structured).
+
+    structured=True  — the model respected the JSON contract
+                       ({"has_references": …, "standalone_question": …}).
+    structured=False — contract violation; the raw text is used as the
+                       question when usable (v0.3 behavior), so a plain-text
+                       answer never loses the rewrite.
+    (None, False)    — nothing usable; caller degrades to the original query.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return None, False
+    if text.startswith("```"):                       # markdown fence
+        text = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", text).strip()
+    if text.startswith("{"):
+        try:
+            question = json.loads(text).get("standalone_question")
+        except (json.JSONDecodeError, AttributeError):
+            return None, False                       # brace garbage
+        if isinstance(question, str) and question.strip():
+            return question.strip().strip('"').strip(), True
+        return None, False
+    return text.strip().strip('"').strip(), False    # plain-text fallback
 
 
 def rewrite_followup(query: str, history: list[dict] | None) -> str:
@@ -58,22 +99,32 @@ def rewrite_followup(query: str, history: list[dict] | None) -> str:
         return query
     try:
         prompt = render(
-            "rewriter_v0.2.j2",
+            REWRITE_PROMPT,
             conversation=_conversation_block(history),
             query=query,
         )
         pipeline_log.log(f"[rewriter] Resolving follow-up ({REWRITER_MODEL})…")
-        rewritten = llm_chat(
+        raw = llm_chat(
             prompt,
             language=_guess_language(query),
             model=REWRITER_MODEL,
             temperature=0,
             kind="rewriter",
-        ).strip().strip('"').strip()
-        if not rewritten or rewritten.startswith("⚠️"):
+            json_mode=True,
+        )
+        if not raw or raw.startswith("⚠️"):
             pipeline_log.log("[rewriter] Failed — using original query", level="warning")
             return query
-        return rewritten
+        question, structured = _parse_rewrite_output(raw)
+        if question is None:
+            pipeline_log.log("[rewriter] Unusable output — using original query",
+                             level="warning")
+            return query
+        if not structured:
+            # Observable degradation: the model ignored the JSON contract.
+            pipeline_log.log("[rewriter] JSON contract violated — used raw output",
+                             level="warning")
+        return question
     except Exception as e:
         pipeline_log.log(f"[rewriter] Crashed — using original query: {e}", level="warning")
         return query

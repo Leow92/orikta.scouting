@@ -41,10 +41,16 @@ MANIFEST_PATHS = {
     "rewrite_skip": REPO / "config" / "gate_rewrite_skip.json",
 }
 CACHE_PATH = REPO / "evals" / ".gate_scores_cache.json"
-# Per-route PFA budgets. Union = 1-(1-0.02)*(1-0.02) = 0.0396 <= 0.05
-# system budget. Tighter than the Sidak split (0.0253) because a
-# wrong block/skip of a legitimate query is the costliest error.
-ROUTE_PFA = {"out_of_scope": 0.02, "rewrite_skip": 0.02}
+# Per-route PFA budgets. Product decision (production FP "compare De Lange
+# et Safonov", Dec 2025): the scope gate must NOT block legitimate queries —
+# a leaked out-of-scope query costs one router turn (the router refuses
+# gracefully), while a blocked legitimate query breaks the UX. Jev's coarse
+# probability atoms + wobble mean the threshold must sit ABOVE the entire
+# legitimate chronic band, so out_of_scope uses a near-zero-exceedance
+# budget (0.002 x 339 calib texts < 1 → cfar places the threshold above the
+# calibration H0 max); junk scores 0.5-0.99, so recall is unaffected.
+# rewrite_skip keeps 0.02 (disabled by default anyway).
+ROUTE_PFA = {"out_of_scope": 0.002, "rewrite_skip": 0.02}
 
 # The scorer prompts are versioned templates (prompts/gate_*_v0.1.j2)
 # loaded through the SAME runtime loader — single source of truth. The

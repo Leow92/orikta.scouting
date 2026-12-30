@@ -35,7 +35,7 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 - **Chat history**: conversations persist server-side (SQLite) — reload the page or switch devices and pick up any past thread from the sidebar.
 - **Team Builder**: pick a formation, slot in players, get role-fit grades on a visual pitch diagram.
 - Deterministic layer: per-90 stats, percentile grades, role fit score, head-to-head deltas, profile similarity, play-style fit.
-- **Fast preview**: skip the LLM call for instant deterministic output.
+- **Fast preview**: skip the answer synthesis for instant data-only output.
 - English UI; LLM narrative output supports English & Français.
 - Pluggable LLM backend: Mistral (default) or Groq.
 - Works **locally** or **online** (self-hosted: any VPS behind nginx, or plain uvicorn).
@@ -162,9 +162,9 @@ Editing a gate template requires recalibration — a test enforces it.
 
 | Layer | What it does |
 |---|---|
-| **Deterministic** | Per-90 stats, percentile grades, role fit score, head-to-head deltas, spider chart — no LLM, fully reproducible |
-| **LLM narrative** | Answers your question, then delivers a metric-backed tactical report with ceiling verdict and recruitment action |
-| **Fast preview** | Skips the LLM call entirely — instant deterministic results |
+| **Deterministic** | Per-90 stats, percentile grades, role fit score, head-to-head deltas, spider chart — tools are data-only, no LLM, fully reproducible |
+| **LLM narrative** | The answer layer is the single writer: answers your question, then delivers a metric-backed tactical report with ceiling verdict and recruitment action |
+| **Fast preview** | Skips the answer synthesis — instant data-only results |
 
 ---
 
@@ -193,18 +193,17 @@ GATES.md                            # Gates write-up: context, process, results,
 utils/api_football.py               # REST client for API-football v3
 utils/percentile_engine.py          # Per-90 conversion, percentile computation, scout DataFrame
 utils/llm_client.py                 # Mistral / Groq LLM client (provider-agnostic API)
-utils/llm_analysis_player.py        # Single-player LLM workflow
-utils/llm_analysis_comparison.py    # Comparison LLM workflow
+
 utils/lang.py                       # Bilingual helpers (_t, _is_fr)
 utils/pipeline_log.py               # Prompt/response size logging
 utils/traces.py                     # Structured JSONL traces per query (.data/traces/)
 prompts/router_v0.7.j2             # Router system prompt (versioned, active)
-prompts/answer_v0.3.j2              # Answer layer — direct answer + scaled backing (active)
+prompts/answer_v0.4.j2              # Answer layer — the single writer: direct answer,
+                                    # verdict + recruitment action (active)
 prompts/rewriter_v0.2.j2            # Follow-up rewriter (references → standalone query)
 prompts/gate_out_of_scope_v0.7.j2   # Scope gate scorer instruction (versioned)
 prompts/gate_rewrite_skip_v0.1.j2   # Rewrite gate scorer instruction (versioned)
-prompts/player_summary_v0.3.j2      # Single-player narrative template (active)
-prompts/comparison_deep_v0.3.j2    # Comparison narrative template (active)
+
 prompts/lang.py                     # lang_constraint(), glossary_block(), role_guide()
 prompts/render.py                   # Jinja2 renderer (auto-injects is_fr)
 ui/graph.py                         # Spider / radar charts (Plotly)

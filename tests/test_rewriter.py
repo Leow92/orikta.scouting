@@ -38,13 +38,16 @@ class TestRewriteFollowup:
         assert calls == []
 
     def test_success_resolves_reference(self, monkeypatch):
-        def fake(prompt, language, model, temperature, kind="narrative"):
+        def fake(prompt, language, model, temperature, kind="narrative",
+                json_mode=False):
             assert model == rewriter.REWRITER_MODEL
             assert temperature == 0
-            assert kind == "rewriter"          # telemetry label
+            assert kind == "rewriter"             # telemetry label
+            assert json_mode is True              # JSON contract requested
             assert "R. Cherki" in prompt          # context reached the prompt
             assert "analyze the first one" in prompt
-            return "analyze R. Cherki and compare R. Cherki with Pedri"
+            return ('{"has_references": true, "standalone_question": '
+                    '"analyze R. Cherki and compare R. Cherki with Pedri"}')
 
         monkeypatch.setattr(rewriter, "llm_chat", fake)
         out = rewrite_followup("analyze the first one and compare him with Pedri", HISTORY)
@@ -69,14 +72,44 @@ class TestRewriteFollowup:
         assert rewrite_followup(q, HISTORY) == q
 
     def test_surrounding_quotes_stripped(self, monkeypatch):
-        monkeypatch.setattr(rewriter, "llm_chat",
-                            lambda *a, **k: '"analyze R. Cherki"')
+        monkeypatch.setattr(
+            rewriter, "llm_chat",
+            lambda *a, **k: '{"has_references": true, "standalone_question": '
+                            '"analyze R. Cherki"}')
         assert rewrite_followup("analyze him", HISTORY) == "analyze R. Cherki"
 
     def test_standalone_returned_unchanged(self, monkeypatch):
-        monkeypatch.setattr(rewriter, "llm_chat",
-                            lambda *a, **k: "How good is Pedri?")
+        monkeypatch.setattr(
+            rewriter, "llm_chat",
+            lambda *a, **k: '{"has_references": false, '
+                            '"standalone_question": "How good is Pedri?"}')
         assert rewrite_followup("How good is Pedri?", HISTORY) == "How good is Pedri?"
+
+    def test_fenced_json_parsed(self, monkeypatch):
+        monkeypatch.setattr(
+            rewriter, "llm_chat",
+            lambda *a, **k: '```json\n{"has_references": true, '
+                            '"standalone_question": "analyze R. Cherki"}\n```')
+        assert rewrite_followup("analyze him", HISTORY) == "analyze R. Cherki"
+
+    def test_plain_text_fallback_still_used(self, monkeypatch):
+        # Contract violation, but a usable question — v0.3 behavior kept so
+        # the rewrite is never lost to a formatting slip.
+        monkeypatch.setattr(rewriter, "llm_chat",
+                            lambda *a, **k: "analyze R. Cherki")
+        assert rewrite_followup("analyze him", HISTORY) == "analyze R. Cherki"
+
+    def test_brace_garbage_returns_original(self, monkeypatch):
+        monkeypatch.setattr(rewriter, "llm_chat",
+                            lambda *a, **k: '{"has_references": tru')
+        q = "analyze him"
+        assert rewrite_followup(q, HISTORY) == q
+
+    def test_json_without_question_returns_original(self, monkeypatch):
+        monkeypatch.setattr(rewriter, "llm_chat",
+                            lambda *a, **k: '{"has_references": true}')
+        q = "analyze him"
+        assert rewrite_followup(q, HISTORY) == q
 
     def test_model_env_override(self, monkeypatch):
         monkeypatch.setenv("MISTRAL_REWRITER_MODEL", "ministral-8b-latest")
@@ -104,9 +137,10 @@ class TestConversationBlock:
         long_msg = {"role": "assistant", "content": "A. First is great. " + "x" * 2000}
         block = _conversation_block([long_msg])
         line = block.split("\n\n")[0]
-        assert len(line) <= rewriter._ASSISTANT_CAP + len("Assistant: ") + 2
+        assert len(line) <= rewriter._ASSISTANT_CAP + len("Assistant: ") + 5
         assert line.startswith("Assistant: A. First is great.")
-        assert line.endswith("…")
+        assert " … " in line                     # head AND tail kept —
+        assert line.endswith("xxx")              # follow-up offers live at the end
 
     def test_user_content_not_truncated(self):
         long_msg = {"role": "user", "content": "y" * 2000}
@@ -129,6 +163,8 @@ class TestGuessLanguage:
         "Qui sont les 10 meilleurs buteurs des 5 grands championnats ?",
         "Compare Mbappé et Yamal",
         "analyse le deuxième",
+        "sur Schick stp",                    # offer-answer fragment (prod regression)
+        "ok merci",
     ])
     def test_french(self, text):
         assert _guess_language(text) == "Français"
@@ -137,6 +173,7 @@ class TestGuessLanguage:
         "Who are the top scorers in the Big 5?",
         "analyze the first one and compare him with Pedri",
         "trend Wahi",
+        "what about Schick?",                # 'sur' must not match inside words
     ])
     def test_english(self, text):
         assert _guess_language(text) == "English"

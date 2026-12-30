@@ -191,6 +191,37 @@ header h1 {
 }
 header h1 span, #loginCard h2 span { color: var(--accent); }
 header .caption { margin: 2px 0 0; }
+.header-link {
+  margin-left: auto;
+  margin-top: 0;
+  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
+  z-index: 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--accent-border);
+  font-weight: 600;
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+/* creative fill — accent gradient sweeps in from the left on hover */
+.header-link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(120deg, var(--accent), var(--accent-text));
+  transform: translateX(-101%);
+  transition: transform 0.28s ease;
+}
+.header-link:hover {
+  color: #fff;
+  border-color: var(--accent);
+}
+.header-link:hover::before { transform: translateX(0); }
+@media (prefers-reduced-motion: reduce) {
+  .header-link, .header-link::before { transition: none; }
+}
 .caption { color: var(--muted); font-size: 13px; }
 
 .icon-btn {
