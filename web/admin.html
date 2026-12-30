@@ -92,6 +92,14 @@ a.back { color: var(--accent-text); text-decoration: none; font-size: 13.5px; }
   <div id="denied">Owner account required — log in as the owner and reload.</div>
   <div id="content" style="display:none">
 
+    <section>
+      <h2>Server</h2>
+      <div class="cards" id="sysCards" style="margin-bottom:12px"></div>
+      <table id="sys"><thead><tr>
+        <th>metric</th><th class="num">value</th>
+      </tr></thead><tbody></tbody></table>
+    </section>
+
     <div class="cards" id="cards"></div>
 
     <section>
@@ -154,6 +162,16 @@ a.back { color: var(--accent-text); text-decoration: none; font-size: 13.5px; }
 const fmt = n => (n ?? 0).toLocaleString("en-US");
 const fmtK = n => n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n ?? 0);
 const ms = v => v >= 1000 ? (v / 1000).toFixed(1) + "s" : Math.round(v) + "ms";
+const mb = v => v == null ? "—" : v >= 1024 ? (v / 1024).toFixed(1) + " GB" : v + " MB";
+const gb = v => v == null ? "—" : v + " GB";
+const up = s => {
+  if (s == null) return "—";
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60);
+  return (d ? d + "d " : "") + (h ? h + "h " : "") + m + "m";
+};
+const pct = v => v == null ? "—" : v + "%";
+const num = (v, suffix = "") => v == null ? "—" : v + suffix;
 const esc = s => String(s).replace(/[&<>"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 
@@ -178,6 +196,7 @@ async function load() {
   }
   document.getElementById("content").style.display = "block";
   render(d);
+  loadSystem();
 }
 
 function render(d) {
@@ -223,6 +242,36 @@ function render(d) {
     esc((q.query || "").slice(0, 80)),
     q.gates_fired ? `<span class="gate">${esc(q.gates_fired)}</span>` : "—",
     ms(q.total_latency_ms || 0)]));
+}
+
+async function loadSystem() {
+  let d;
+  try {
+    const r = await fetch("/api/admin/system");
+    if (!r.ok) return;
+    d = await r.json();
+  } catch (e) { return; }
+  const m = d.memory || {}, p = d.process || {}, dk = d.disk || {},
+        ld = d.load || {};
+  const cards = [
+    ["memory", pct(m.percent), `${mb(m.used_mb)} / ${mb(m.total_mb)}`],
+    ["process rss", mb(p.rss_mb), num(p.threads, " threads")],
+    ["cpu", pct(p.cpu_percent), `load ${num(ld.load1, " / " + num(ld.load5))}`],
+    ["uptime", up(d.uptime_s), `disk ${pct(dk.percent)} (${gb(dk.used_gb)})`],
+  ];
+  document.getElementById("sysCards").innerHTML = cards.map(
+    ([k, v, s]) => `<div class="card"><div class="k">${k}</div>
+      <div class="v" style="font-size:18px">${v}</div>
+      <div class="s">${s}</div></div>`).join("");
+  const rows = [
+    ["disk", `${gb(dk.used_gb)} used of ${gb(dk.total_gb)} (${pct(dk.percent)})`],
+    ["load average", [ld.load1, ld.load5, ld.load15].map(x => num(x)).join(" / ")],
+    ["open fds", num(p.fds)],
+    ["python", esc(d.python || "—")],
+    ["platform", esc(d.platform || "—")],
+  ];
+  document.querySelector("#sys tbody").innerHTML = rows.map(
+    ([k, v]) => `<tr><td>${k}</td><td class="num">${v}</td></tr>`).join("");
 }
 
 async function delAccess(id) {

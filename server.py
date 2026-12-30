@@ -44,6 +44,7 @@ import utils.chat_store as chat_store                     # noqa: E402
 import utils.pipeline_log as pipeline_log                 # noqa: E402
 import utils.telemetry as telemetry                       # noqa: E402
 import utils.guardrails as guardrails                     # noqa: E402
+import utils.system_metrics as system_metrics             # noqa: E402
 import tools.shortlist as shortlist_store            # noqa: E402
 from utils.pipeline_log import LogEntry                   # noqa: E402
 
@@ -427,6 +428,14 @@ def admin_telemetry(days: int = 7, user: str = Depends(require_auth)):
     if _auth_enabled() and user != QA_USER:
         raise HTTPException(status_code=403, detail="Owner account required")
     return telemetry.aggregates(days)
+
+
+@app.get("/api/admin/system")
+def admin_system(user: str = Depends(require_auth)):
+    """Server health snapshot (memory, CPU, disk, uptime). OWNER-ONLY."""
+    if _auth_enabled() and user != QA_USER:
+        raise HTTPException(status_code=403, detail="Owner account required")
+    return system_metrics.snapshot()
 
 
 @app.get("/api/about/stats")
