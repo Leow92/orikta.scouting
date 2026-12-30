@@ -23,7 +23,7 @@ from evals.gate_datasets import gate_datasets  # noqa: E402
 
 BENCH = REPO / "evals" / "benchmark_v2_draft.json"
 GOLDEN = REPO / "evals" / "golden_queries.json"
-ROUTER_PROMPT = REPO / "prompts" / "router_v0.7.j2"
+ROUTER_PROMPT = REPO / "prompts" / "router.j2"
 
 SIM_THRESHOLD = 0.60  # near-paraphrase flag
 

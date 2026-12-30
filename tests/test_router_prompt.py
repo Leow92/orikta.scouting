@@ -1,6 +1,6 @@
 # tests/test_router_prompt.py
 #
-# Regression guard for the router_v0.5 orchestrator prompt — the prompt is
+# Regression guard for the router orchestrator prompt — the prompt is
 # a versioned artifact; these tests pin the rules that resolve known v0.5
 # contradictions and the loop-mechanics contracts the runtime enforces:
 #   - blocked/out_of_scope carry "message" (router.py reads
@@ -17,7 +17,7 @@ from prompts.render import render
 
 
 def _router_prompt() -> str:
-    return render("router_v0.5.j2")
+    return render("router.j2")
 
 
 class TestRouterV05Rules:

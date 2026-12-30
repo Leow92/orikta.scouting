@@ -63,7 +63,7 @@ def _conversation_block(history: list[dict]) -> str:
     return "\n\n".join(lines)
 
 
-REWRITE_PROMPT = "rewriter_v0.4.j2"   # shared with evals/run_rewrite_eval.py
+REWRITE_PROMPT = "rewriter.j2"   # shared with evals/run_rewrite_eval.py
 
 
 def _parse_rewrite_output(raw: str) -> tuple[str | None, bool]:

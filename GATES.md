@@ -55,7 +55,7 @@ The scope gate runs **on the resolved query**: raw follow-up fragments
 
 | File | Role |
 |---|---|
-| `prompts/gate_out_of_scope_v0.7.j2` | versioned scorer instruction (scope) |
+| `prompts/gate_out_of_scope.j2` | scorer instruction (scope) |
 | `prompts/gate_rewrite_skip_v0.1.j2` | versioned scorer instruction (rewrite) |
 | `utils/jev_client.py` | Jev Noul client — model pinned `jev-1.16.0` |
 | `evals/gate_datasets.py` | H0/H1 datasets + global held-out split |
@@ -160,4 +160,6 @@ every iteration.
 
 *To iterate on a gate prompt: copy to `gate_<route>_v0.(N+1).j2`, point
 `GATE_TEMPLATES` at it, rerun `evals/calibrate_gates.py`. The drift test
+forces that order.*
+` at it, rerun `evals/calibrate_gates.py`. The drift test
 forces that order.*

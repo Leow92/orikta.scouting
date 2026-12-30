@@ -29,7 +29,7 @@ from utils.llm_client import (llm_route, llm_chat, llm_chat_stream,
 from utils.traces import Trace
 import utils.pipeline_log as pipeline_log
 
-_ROUTER_SYSTEM = render("router_v0.7.j2")
+_ROUTER_SYSTEM = render("router.j2")
 
 MAX_TURNS = 6            # orchestrator LLM turns per query
 MAX_TOOL_CALLS = 4       # tool executions per query
@@ -323,7 +323,7 @@ def _synthesize_answer(
             level="warning",
         )
         context = context[:12000] + "\n…(truncated)"
-    prompt = render("answer_v0.4.j2", user_query=user_query, sources=context) \
+    prompt = render("answer.j2", user_query=user_query, sources=context) \
         + _today_context()
     answer = ""
     try:

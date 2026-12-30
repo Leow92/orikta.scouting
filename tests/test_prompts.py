@@ -34,7 +34,7 @@ ANSWER_RULES = [
 
 def _answer_prompt(language: str = "English") -> str:
     return render(
-        "answer_v0.4.j2",
+        "answer.j2",
         user_query="Who is better?",
         sources="## Source 1 — analyze\n| Metric | Per90 | Percentile |\n|---|---|---|\n| Goals per 90 | 0.8 | 96.5p |",
         language=language,

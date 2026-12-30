@@ -197,12 +197,12 @@ utils/llm_client.py                 # Mistral / Groq LLM client (provider-agnost
 utils/lang.py                       # Bilingual helpers (_t, _is_fr)
 utils/pipeline_log.py               # Prompt/response size logging
 utils/traces.py                     # Structured JSONL traces per query (.data/traces/)
-prompts/router_v0.7.j2             # Router system prompt (versioned, active)
-prompts/answer_v0.4.j2              # Answer layer — the single writer: direct answer,
+prompts/router.j2                   # Router system prompt (active)
+prompts/answer.j2                   # Answer layer — the single writer: direct answer,
                                     # verdict + recruitment action (active)
-prompts/rewriter_v0.2.j2            # Follow-up rewriter (references → standalone query)
-prompts/gate_out_of_scope_v0.7.j2   # Scope gate scorer instruction (versioned)
-prompts/gate_rewrite_skip_v0.1.j2   # Rewrite gate scorer instruction (versioned)
+prompts/rewriter.j2                 # Follow-up rewriter (references → standalone query)
+prompts/gate_out_of_scope.j2        # Scope gate scorer instruction (calibrated artifact)
+prompts/gate_rewrite_skip.j2        # Rewrite gate scorer instruction (calibrated artifact)
 
 prompts/lang.py                     # lang_constraint(), glossary_block(), role_guide()
 prompts/render.py                   # Jinja2 renderer (auto-injects is_fr)

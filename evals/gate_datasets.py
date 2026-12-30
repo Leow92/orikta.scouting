@@ -31,6 +31,14 @@ _SCOPE_H0_HAND = [
     # analyze / single-player evaluations, incl. hypotheticals & opinions
     "Analyze Jude Bellingham",
     "Analyser Kylian Mbappé",
+    # abbreviated player names (production false positive: "oui analyse
+    # N. Pays" follow-up blocked at 0.170/0.240 vs threshold 0.0382 —
+    # initials + surname, surname coinciding with a common French word)
+    "Analyser N. Pays",
+    "Analyse N. Pays",
+    "Analyser J. Ikanga A Ngele",
+    "note de K. Corredor",
+    "Analyze C. Palmer",
     "Give me a full report on Rayan Cherki",
     "Is William Saliba good enough for a Champions League side?",
     "Should we sign Désiré Doué?",
