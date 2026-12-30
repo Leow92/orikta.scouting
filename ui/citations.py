@@ -34,6 +34,8 @@ def _norm_metric(s: str) -> str:
 # French renderings of the standard metric names — narratives written in
 # French sometimes translate metric names despite the English-identifier
 # rule; these aliases keep the citations linkable to the table rows.
+# The reverse direction covers French tables ("Valeur marchande") cited
+# with the English identifier the prompt asks the model to use.
 _METRIC_ALIASES = {
     "buts par 90": "goals per 90",
     "passes décisives par 90": "assists per 90",
@@ -66,6 +68,10 @@ _METRIC_ALIASES = {
     "fautes subies par 90": "fouls drawn per 90",
     "arrêts par 90": "saves per 90",
     "buts encaissés par 90": "goals conceded per 90",
+    "valeur marchande": "market value",
+    "valeur de marché": "market value",
+    "valeur du joueur": "market value",
+    "market value": "valeur marchande",
 }
 
 
@@ -111,6 +117,25 @@ def _row_percentiles(header: list[str], cells: list[str]) -> list[str]:
     return vals
 
 
+def _row_values(header: list[str], cells: list[str]) -> list[str]:
+    """Non-percentile display values carried by a table row — e.g. a
+    market value "€12.5M (Transfermarkt, …)" in a Field/Value table.
+    Trimmed at the first parenthesis so pills stay compact; the full
+    text stays in the table row the pill opens."""
+    vals: list[str] = []
+    for h, c in zip(header[1:], cells[1:]):
+        hl = (h or "").lower()
+        if "percentile" in hl or hl.endswith("(p)"):
+            continue
+        c = c.strip()
+        if not c or c == "—":
+            continue
+        v = c.split(" (")[0].strip()
+        if v and v not in vals:
+            vals.append(v)
+    return vals
+
+
 def metric_rows_from_tables(md_text: str) -> dict[str, dict]:
     """Parse the deliverable's markdown tables into
     {normalized metric: {"name": original, "data": "Col: val · Col: val",
@@ -128,10 +153,11 @@ def metric_rows_from_tables(md_text: str) -> dict[str, dict]:
         if not is_table:
             i += 1
             continue
-        header = [c.strip() for c in line.strip("|").split("|")]
+        header = [c.strip().replace("**", "") for c in line.strip("|").split("|")]
         i += 2
         while i < len(lines) and lines[i].strip().startswith("|"):
-            cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+            cells = [c.strip().replace("**", "")
+                     for c in lines[i].strip().strip("|").split("|")]
             if cells and cells[0]:
                 pairs = " · ".join(
                     f"{h}: {c}" for h, c in zip(header[1:], cells[1:])
@@ -139,8 +165,11 @@ def metric_rows_from_tables(md_text: str) -> dict[str, dict]:
                 )
                 key = _norm_metric(cells[0])
                 if pairs and key not in rows:
+                    pcts = _row_percentiles(header, cells)
                     rows[key] = {"name": cells[0], "data": pairs,
-                                 "percentiles": _row_percentiles(header, cells)}
+                                 "percentiles": pcts,
+                                 "values": [] if pcts
+                                 else _row_values(header, cells)}
             # inline "Name (XXp)" references in any cell (discover shape)
             for cell in cells:
                 for m in _INLINE_METRIC_RE.finditer(cell):
@@ -258,6 +287,10 @@ def render_citation_tokens(text: str, rows: dict[str, dict] | None = None) -> st
         label = entry["name"]
         if pcts:
             label += " — " + "/".join(f"{v}p" for v in pcts)
+        else:
+            vals = entry.get("values") or []
+            if vals:
+                label += " — " + "/".join(vals)
         attr = html.escape(entry["name"], quote=True)   # table's exact name
         val = pcts[0] if pcts else ""
         return (f'<span class="orikta-metric" data-metric="{attr}" '
@@ -318,10 +351,16 @@ def render_citation_tokens(text: str, rows: dict[str, dict] | None = None) -> st
             out.append(_pill(payload))
             last = m.end()
             # strip a plain-text duplicate of the pill's value right after
-            # it ("[[G+A per 90]] is 98.3p" — the pill already shows it)
+            # it ("[[G+A per 90]] is 98.3p" — the pill already shows it).
+            # Value pills (market value etc.) dedup too, but only against
+            # numeric-looking values — short text values ("ST") must stay.
             pcts = payload.get("percentiles") or []
-            if pcts:
-                dm = _dup_after_pill_re(pcts[0]).match(text, last)
+            dedup_vals = pcts or [
+                v for v in (payload.get("values") or [])
+                if any(ch.isdigit() for ch in v)
+            ]
+            if dedup_vals:
+                dm = _dup_after_pill_re(dedup_vals[0]).match(text, last)
                 if dm:
                     last = dm.end()
         else:                                      # unknown → plain text

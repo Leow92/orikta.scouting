@@ -25,7 +25,8 @@ from tools.grading import (
     _build_role_weights,
 )
 from utils.lang import _is_fr
-from ui.graph import create_spider_graph
+from ui.graph import create_spider_graph, create_market_value_figure
+from utils.transfermarkt import market_value_enrichment, _fmt_eur, search_name
 import utils.pipeline_log as pipeline_log
 
 # ------------------------- #
@@ -434,6 +435,36 @@ def analyze_player(
         pipeline_log.log(f"[analyze] Scout DataFrame built ({len(scout_df)} metrics)")
         profile = build_profile(player_obj)
         items = _merge_profile_items(profile)
+        # Market-value enrichment (Transfermarkt) — fail-soft: a missing
+        # value just omits the row, never blocks the report.
+        value_chart_html = ""
+        try:
+            enr = market_value_enrichment(player_id, search_name(player_info))
+            if enr:
+                mv = enr["current"]
+                mv_lbl = _t("Market value", "Valeur marchande", language)
+                items.append({
+                    "label": mv_lbl,
+                    "value": f"{_fmt_eur(mv['value_eur'])} "
+                             f"(Transfermarkt, {mv['date_str']})",
+                })
+                pipeline_log.log(
+                    f"[analyze] Market value: {_fmt_eur(mv['value_eur'])} "
+                    f"({mv['club']}, {mv['date_str']})")
+                mv_fig = create_market_value_figure(
+                    enr["history"], full_name, language)
+                if mv_fig is not None:
+                    value_chart_html = (
+                        "<!--PLOTLY_START-->"
+                        f"{mv_fig.to_html(full_html=False, include_plotlyjs=False)}"
+                        "<!--PLOTLY_END-->")
+            else:
+                pipeline_log.log(
+                    "[analyze] Market value: no Transfermarkt data "
+                    "(unresolved or no history)", level="info")
+        except Exception as e:
+            pipeline_log.log(f"[analyze] Market value unavailable: {e}",
+                             level="warning")
         competitions = profile.get("competitions", [])
         presentation_md = _profile_table_md(full_name, items, language, competitions=competitions)
 
@@ -694,6 +725,7 @@ def analyze_player(
         return _md(f"""
 {player_photo_html}
 {presentation_md}
+{value_chart_html}
 {spider_graph_html}
 {SEPARATOR}
 {scout_md_title}

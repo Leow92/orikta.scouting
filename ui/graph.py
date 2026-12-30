@@ -319,3 +319,115 @@ def create_spider_graph_duo(
         showlegend=True
     )
     return fig
+
+
+# ------------------ Market value history ------------------
+
+def _mv_window(history: List[dict], months: int = 18) -> tuple[List[dict], bool]:
+    """Points for the chart: the last `months` months; when that window
+    is too sparse (values can go unchanged for years), the last 5 points
+    regardless of age.  Returns (points, recent_window_used)."""
+    import time as _time
+    cutoff_ms = (_time.time() - months * 30 * 86400) * 1000
+    pts = [p for p in history if p.get("date_ms", 0) >= cutoff_ms]
+    if len(pts) >= 2:
+        return pts, True
+    return history[-5:], False
+
+
+def _mv_traces(history: List[dict], name: str, color: str,
+               fillcolor: str) -> go.Scatter:
+    from datetime import datetime
+    xs = [datetime.fromtimestamp(p["date_ms"] / 1000) for p in history]
+    ys = [p["value_eur"] / 1e6 for p in history]
+    custom = [[p.get("value_str", ""), p.get("club", "")] for p in history]
+    return go.Scatter(
+        x=xs, y=ys, customdata=custom,
+        name=name,
+        line=dict(color=color, width=2.5),
+        fill="tozeroy", fillcolor=fillcolor,
+        mode="lines+markers",
+        marker=dict(size=6, color=color,
+                    line=dict(color=THEME["player_marker_line"], width=1.2)),
+        hovertemplate=("<b>%{customdata[1]}</b><br>%{x|%d %b %Y}"
+                       "<br>%{customdata[0]}<extra>" + name + "</extra>"),
+    )
+
+
+def _mv_layout(title_text: str) -> dict:
+    return dict(
+        title=dict(text=title_text, font=dict(size=14, color=THEME["font"])),
+        title_x=0.5,
+        paper_bgcolor=THEME["paper_bg"],
+        plot_bgcolor=THEME["paper_bg"],
+        font=dict(color=THEME["font"], size=11),
+        yaxis=dict(tickprefix="€", ticksuffix="M", gridcolor=THEME["axis_grid"],
+                   zerolinecolor=THEME["axis_grid"], tickfont=dict(size=10)),
+        xaxis=dict(gridcolor=THEME["axis_grid"], tickfont=dict(size=10)),
+        showlegend=True,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02,
+                    xanchor="center", x=0.5, bgcolor="rgba(0,0,0,0)"),
+        margin=dict(l=50, r=20, t=40, b=30),
+        hoverlabel=dict(bgcolor="#1F2937", font_size=12, font_color="#F9FAFB",
+                        namelength=-1),
+    )
+
+
+def create_market_value_figure(
+    history: List[dict],
+    player_name: str,
+    language: str,
+    months: int = 18,
+) -> go.Figure | None:
+    """Small step chart of the market value over the last `months` months
+    (Transfermarkt values are piecewise constant — step-after is the honest
+    shape).  None when there is nothing to plot."""
+    if not history:
+        return None
+    pts, recent = _mv_window(history, months)
+    if len(pts) < 2:
+        return None
+    if str(language).lower().startswith("fr"):
+        title = (f"Valeur marchande — {months} derniers mois" if recent
+                 else "Valeur marchande — historique récent")
+    else:
+        title = (f"Market value — last {months} months" if recent
+                 else "Market value — recent history")
+    fig = go.Figure(data=_mv_traces(
+        pts, player_name, THEME["player_line"], THEME["player_fill"]))
+    fig.update_layout(**_mv_layout(title))
+    fig.update_layout(height=280)
+    return fig
+
+
+def create_market_value_figure_duo(
+    history_a: List[dict],
+    history_b: List[dict],
+    name_a: str,
+    name_b: str,
+    language: str,
+    months: int = 18,
+) -> go.Figure | None:
+    """Two-player market-value step chart on shared axes."""
+    pts_a, recent_a = _mv_window(history_a, months) if history_a else ([], False)
+    pts_b, recent_b = _mv_window(history_b, months) if history_b else ([], False)
+    if len(pts_a) < 2 and len(pts_b) < 2:
+        return None
+    if str(language).lower().startswith("fr"):
+        title = (f"Valeur marchande — {months} derniers mois"
+                 if recent_a or recent_b
+                 else "Valeur marchande — historique récent")
+    else:
+        title = (f"Market value — last {months} months"
+                 if recent_a or recent_b
+                 else "Market value — recent history")
+    fig = go.Figure()
+    if len(pts_a) >= 2:
+        fig.add_trace(_mv_traces(pts_a, name_a, PALETTE["sky"],
+                                 "rgba(86,180,233,0.15)"))
+    if len(pts_b) >= 2:
+        fig.add_trace(_mv_traces(pts_b, name_b, PALETTE["orange"],
+                                 "rgba(230,159,0,0.15)"))
+    fig.update_layout(**_mv_layout(title))
+    fig.update_layout(height=280)
+    return fig

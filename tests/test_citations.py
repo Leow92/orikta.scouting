@@ -279,3 +279,110 @@ class TestCitationTokens:
         assert "[[" not in out and "]]" not in out
         assert "Goals per 90" in out and "96.5p" in out
         assert "orikta-metric" not in out
+
+
+# ---------------------------------------------------------------------------
+# Value pills — non-percentile rows (market value, presentation fields)
+# ---------------------------------------------------------------------------
+class TestValuePills:
+
+    # Labels are bold in the real tool tables (analyze presentation,
+    # compare at-a-glance) — parsing must strip the emphasis.
+    ANALYZE_TABLE = (
+        "| Field | Value |\n"
+        "|---|---|\n"
+        "| **Position** | Striker |\n"
+        "| **Market value** | €12.5M (Transfermarkt, June 2025) |\n"
+    )
+
+    ANALYZE_TABLE_FR = (
+        "| Field | Value |\n"
+        "|---|---|\n"
+        "| **Valeur marchande** | €12.5M (Transfermarkt, juin 2025) |\n"
+    )
+
+    COMPARE_TABLE = (
+        "| Field | N. Pays | J. Ayari |\n"
+        "|---|---|---|\n"
+        "| **Market value** | €12.5M (Transfermarkt, June 2025) | €8.2M (Transfermarkt, May 2025) |\n"
+        "| **Position** | ST | CM |\n"
+    )
+
+    def test_values_captured_from_field_value_table(self):
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE)
+        assert rows["market value"]["values"] == ["€12.5M"]
+        assert rows["market value"]["percentiles"] == []
+
+    def test_market_value_pill_shows_amount(self):
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE)
+        out = render_citation_tokens(
+            "His [[Market value]] makes him a bargain.", rows)
+        assert "Market value — €12.5M" in out
+        assert "[[" not in out
+        assert 'data-metric="Market value"' in out
+
+    def test_compare_pill_shows_both_amounts(self):
+        rows = metric_rows_from_tables(self.COMPARE_TABLE)
+        out = render_citation_tokens(
+            "The [[Market value]] gap is significant.", rows)
+        assert "Market value — €12.5M/€8.2M" in out
+
+    def test_french_alias_cites_market_value(self):
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE)
+        out = render_citation_tokens(
+            "Sa [[valeur marchande]] est attractive.", rows)
+        assert "Market value — €12.5M" in out
+
+    def test_bold_labels_parsed_clean(self):
+        """Real tool tables bold their labels ("**Market value**") — the
+        row key and pill name must not keep the asterisks."""
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE)
+        assert "market value" in rows
+        assert rows["market value"]["name"] == "Market value"
+
+    def test_french_table_cited_with_french_name(self):
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE_FR)
+        out = render_citation_tokens(
+            "Sa [[Valeur marchande]] est attractive.", rows)
+        assert "Valeur marchande — €12.5M" in out
+        assert "[[" not in out
+
+    def test_french_table_cited_with_english_token(self):
+        """The prompt asks for English identifiers even over French
+        tables — "Market value" must resolve to the "Valeur marchande"
+        row."""
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE_FR)
+        out = render_citation_tokens(
+            "Sa [[Market value]] est attractive.", rows)
+        assert "Valeur marchande — €12.5M" in out
+        assert "[[" not in out
+
+    def test_duplicate_amount_after_pill_folded(self):
+        """Model writes the amount anyway ("[[Market value]] is €12.5M") —
+        the pill already renders it, the duplicate must fold while the
+        Transfermarkt attribution survives."""
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE)
+        out = render_citation_tokens(
+            "His [[Market value]] is €12.5M (Transfermarkt, June 2025).", rows)
+        assert out.count("€12.5M") == 1
+        assert "Transfermarkt" in out
+
+    def test_text_values_not_deduped(self):
+        """Short text values ("Striker") after a pill are real content —
+        never stripped by the numeric-only dedup."""
+        rows = metric_rows_from_tables(self.ANALYZE_TABLE)
+        out = render_citation_tokens(
+            "He is a [[Position]] by trade.", rows)
+        assert "Position — Striker" in out
+        assert "by trade" in out
+
+    def test_percentile_rows_keep_values_empty(self):
+        """Metric tables (Percentile columns) are untouched — pills keep
+        the XXp grammar."""
+        rows = metric_rows_from_tables(
+            "| Metric | Per90 | Percentile |\n"
+            "|---|---|---|\n"
+            "| Duels Won % | 0.674 | 90.4 |\n"
+        )
+        assert rows["duels won %"]["values"] == []
+        assert rows["duels won %"]["percentiles"] == ["90.4"]

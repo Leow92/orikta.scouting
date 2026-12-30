@@ -25,9 +25,10 @@ from tools.grading import (
 from tools.similar import _profile_sim
 
 from utils.lang import _is_fr
+from utils.transfermarkt import market_value_enrichment, _fmt_eur, search_name
 import utils.pipeline_log as pipeline_log
 
-from ui.graph import create_spider_graph_duo
+from ui.graph import create_spider_graph_duo, create_market_value_figure_duo
 
 
 
@@ -159,14 +160,38 @@ def _head_to_head_score(A: pd.Series, B: pd.Series, W: Dict[str, float]) -> Tupl
 
 
 
+def _market_value_data(p: dict, language: str) -> dict | None:
+    """Transfermarkt enrichment for one player: {"item": table row,
+    "history": value series} — None (fail-soft) when unavailable."""
+    try:
+        enr = market_value_enrichment(p.get("player_id"),
+                                      p.get("search_name") or p["full_name"])
+        if enr:
+            mv = enr["current"]
+            return {
+                "item": {
+                    "label": _t("Market value", "Valeur marchande", language),
+                    "value": f"{_fmt_eur(mv['value_eur'])} "
+                             f"(Transfermarkt, {mv['date_str']})",
+                },
+                "history": enr["history"],
+            }
+    except Exception as e:
+        pipeline_log.log(f"[compare] Market value unavailable: {e}",
+                         level="warning")
+    return None
+
+
 def _comparison_profile_md(
     name_a: str, profile_a: dict,
     name_b: str, profile_b: dict,
     language: str,
+    extra_a: list[dict] | None = None,
+    extra_b: list[dict] | None = None,
 ) -> str:
     title = _t("### 👤 Players at a Glance", "### 👤 Présentation des joueurs", language)
-    items_a = _merge_profile_items(profile_a)
-    items_b = _merge_profile_items(profile_b)
+    items_a = _merge_profile_items(profile_a) + (extra_a or [])
+    items_b = _merge_profile_items(profile_b) + (extra_b or [])
 
     dict_a = {it["label"].lower(): it["value"] for it in items_a}
     dict_b = {it["label"].lower(): it["value"] for it in items_b}
@@ -258,6 +283,7 @@ def _fetch_player(name: str, language: str = "English") -> dict:
 
     return {
         "full_name":       full_name,
+        "player_id":       player_id,
         "profile":         profile,
         "scout_df":        scout_df,
         "current_metrics": current_metrics,
@@ -311,11 +337,32 @@ def compare_players(
             A.get("photo_url", ""), A_name,
             B.get("photo_url", ""), B_name,
         )
+        mv_a = _market_value_data(A, language)
+        mv_b = _market_value_data(B, language)
+        extra_a = [mv_a["item"]] if mv_a else []
+        extra_b = [mv_b["item"]] if mv_b else []
         comparison_profile_md = _comparison_profile_md(
             A_name, A["profile"],
             B_name, B["profile"],
-            language,
+            language, extra_a=extra_a, extra_b=extra_b,
         )
+        # Market-value trajectories (fail-soft: chart omitted when either
+        # side has no plottable history)
+        value_duo_html = ""
+        try:
+            mv_duo_fig = create_market_value_figure_duo(
+                (mv_a or {}).get("history") or [],
+                (mv_b or {}).get("history") or [],
+                A_name, B_name, language,
+            )
+            if mv_duo_fig is not None:
+                value_duo_html = (
+                    "<!--PLOTLY_START-->"
+                    f"{mv_duo_fig.to_html(full_html=False, include_plotlyjs=False)}"
+                    "<!--PLOTLY_END-->")
+        except Exception as e:
+            pipeline_log.log(f"[compare] Value chart unavailable: {e}",
+                             level="warning")
         pipeline_log.log(f"[compare] Both players fetched: {A_name} vs {B_name}", level="success")
 
         # Align percentile series
@@ -500,6 +547,7 @@ def compare_players(
 {style_line}
 {sim_line}
 
+{value_duo_html}
 {duo_plot_html}
 
 #### {_t('Key role-critical differences (top 12 by role weight × gap)', 'Différences clés (top 12 par poids × écart)', language)}
