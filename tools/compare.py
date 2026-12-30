@@ -6,7 +6,7 @@ import pandas as pd
 import numpy as np
 
 from utils.api_football import (
-    search_player, get_player_by_id, get_league_players,
+    search_player, get_player_by_id, get_league_pool,
     best_stats_entry, pick_best_player, current_season,
 )
 from utils.percentile_engine import (
@@ -236,7 +236,7 @@ def _fetch_player(name: str, language: str = "English") -> dict:
     pool: list[dict] = []
     if league_id:
         pipeline_log.log(f"[compare] Fetching league pool: {league_name} (id={league_id}), season {season}…")
-        pool = get_league_players(league_id, season, max_pages=5)
+        pool = get_league_pool(league_id, season)
         if pool:
             pipeline_log.log(f"[compare] Pool fetched: {len(pool)} players in {league_name}", level="success")
         else:

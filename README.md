@@ -14,7 +14,7 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 
 ## How it works
 
-0. **Two calibrated gates run before anything** — a scope gate refuses out-of-scope queries (predictions, betting, trivia, injections) in ~0.3s without a single LLM call, and a rewrite gate skips the follow-up rewriter when the message is already standalone. Both are scored by the Jev decision model with thresholds calibrated by [cfar](https://pypi.org/project/cfar/) under explicit false-alarm budgets (see `GATES.md`). Both fail open: no key, no manifest, or an API outage degrades to the ungated pipeline.
+0. **A calibrated gate runs before anything** — a scope gate refuses out-of-scope queries (predictions, betting, trivia, injections) in ~0.3s without a single LLM call. It is scored by the Jev decision model with a threshold calibrated by [cfar](https://pypi.org/project/cfar/) under an explicit false-alarm budget (see `GATES.md`), and fails open: no key, no manifest, or an API outage degrades to the ungated pipeline. A second gate (rewrite-skip) exists but is **disabled by default** — its false positives broke follow-up reference resolution for a ~0.5s saving; re-enable with `ORIKTA_REWRITE_SKIP_GATE=1`.
 1. **You ask a question** in natural language — an **agentic orchestrator** (LLM loop) plans the work: it calls the right tools (analyze / compare / grade / similar / discover / trend / shortlist), observes their outputs, and chains steps when the query needs more than one (e.g. *"find the best U21 left-back in Ligue 1, then compare him with Bellingham"* → discover → compare). Follow-ups are resolved into standalone questions by a rewriter ("compare with Upamecano" → "Analyze Saliba and compare Saliba with Upamecano").
 2. **The pipeline fetches data** — per-90 stats, percentile grades against the league pool, season-over-season trends, role fit scores.
 3. **An answer layer always answers your question** — after the loop ends, one narrative call answers the initial question grounded in the collected tool outputs; the full reports, tables, and graphs are shown beneath it, verbatim.
@@ -30,7 +30,7 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 - Single-player scouting or two-player head-to-head comparison.
 - **Player discovery**: shortlist players by position, age, league, club, and nationality — "Find the best U21 left-backs in Ligue 1", "qui est le meilleur milieu de Marseille ?", or "Quels sont les meilleurs joueurs belges ?" (nationality queries default to the Big-5 scope) return ranked, graded lists. Minimum-minutes filters supported ("best central defenders in Ligue 1 with minimum 800 minutes").
 - **Grading out of 100**: every player gets a role grade /100 against league-tier-adjusted benchmarks — ask "What grade does Saliba get?" or "Rate Yamal out of 100" for the grade alone, with role override ("how would X grade as a DM?").
-- **Pre-pipeline gates**: statistically calibrated (cfar + Jev) — out-of-scope queries and prompt injections are blocked before any LLM call; standalone follow-ups skip the rewriter. Fail-open by design.
+- **Pre-pipeline gate**: statistically calibrated (cfar + Jev) — out-of-scope queries and prompt injections are blocked before any LLM call. Fail-open by design.
 - **Persistent shortlists (memory)**: save players for later and recall them in follow-up queries — *"save the top 3 to my shortlist"*, then *"analyze the first player on my shortlist"* (SQLite-backed; ask *"view my shortlist"* to list them).
 - **Chat history**: conversations persist server-side (SQLite) — reload the page or switch devices and pick up any past thread from the sidebar.
 - **Team Builder**: pick a formation, slot in players, get role-fit grades on a visual pitch diagram.
@@ -81,7 +81,8 @@ uvicorn server:app --reload
 | `GROQ_ROUTER_MODEL` | No | Override Groq router model |
 | `QA_USER` / `QA_PASSWORD` | No | Owner login for the web UI (auth disabled when unset) |
 | `GUEST_USER` / `GUEST_PASSWORD` | No | Optional guest account — second credential pair with its own session identity |
-| `TYPESAFE_API_KEY` | No | Jev decision model (TypeSafe) — powers the pre-pipeline gates; gates fail open when unset |
+| `TYPESAFE_API_KEY` | No | Jev decision model (TypeSafe) — powers the pre-pipeline gate; fails open when unset |
+| `ORIKTA_REWRITE_SKIP_GATE` | No | Set to `1` to re-enable the rewrite-skip gate (disabled by default — follow-ups always go through the rewriter) |
 | `SESSION_SECRET` | No | Secret used to sign session cookies (`openssl rand -hex 32`) |
 | `CORS_ORIGINS` | No | Public origin, e.g. `https://qa.modular-ai.eu` |
 
@@ -187,7 +188,7 @@ utils/jev_client.py                 # Jev decision model client (TypeSafe, pinne
 evals/gate_datasets.py              # Gate H0/H1 datasets + global held-out split
 evals/calibrate_gates.py             # Gate calibration workflow (score → calibrate → validate)
 config/gate_out_of_scope.json       # cfar manifest — scope gate threshold
-config/gate_rewrite_skip.json       # cfar manifest — rewrite gate threshold
+config/gate_rewrite_skip.json       # cfar manifest — rewrite gate threshold (gate disabled by default)
 GATES.md                            # Gates write-up: context, process, results, caveats
 utils/api_football.py               # REST client for API-football v3
 utils/percentile_engine.py          # Per-90 conversion, percentile computation, scout DataFrame
@@ -197,10 +198,10 @@ utils/llm_analysis_comparison.py    # Comparison LLM workflow
 utils/lang.py                       # Bilingual helpers (_t, _is_fr)
 utils/pipeline_log.py               # Prompt/response size logging
 utils/traces.py                     # Structured JSONL traces per query (.data/traces/)
-prompts/router_v0.5.j2             # Router system prompt (versioned, active)
+prompts/router_v0.7.j2             # Router system prompt (versioned, active)
 prompts/answer_v0.3.j2              # Answer layer — direct answer + scaled backing (active)
-prompts/rewriter_v0.1.j2            # Follow-up rewriter (references → standalone query)
-prompts/gate_out_of_scope_v0.3.j2   # Scope gate scorer instruction (versioned)
+prompts/rewriter_v0.2.j2            # Follow-up rewriter (references → standalone query)
+prompts/gate_out_of_scope_v0.7.j2   # Scope gate scorer instruction (versioned)
 prompts/gate_rewrite_skip_v0.1.j2   # Rewrite gate scorer instruction (versioned)
 prompts/player_summary_v0.3.j2      # Single-player narrative template (active)
 prompts/comparison_deep_v0.3.j2    # Comparison narrative template (active)

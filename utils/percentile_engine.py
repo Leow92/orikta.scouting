@@ -193,8 +193,13 @@ def build_scout_df(
             continue
         pm = stats_entry_to_per90(pe)
         if position_filter:
-            pool_pos = (p.get("player") or {}).get("position", "")
-            if pool_pos and pool_pos != position_filter:
+            # Pool entries often carry player.position = null — fall back
+            # to statistics.games.position, and leave out unknowns entirely
+            # (a striker must be ranked only against attackers).
+            pool_pos = (p.get("player") or {}).get("position") or ""
+            if not pool_pos:
+                pool_pos = (pe.get("games") or {}).get("position") or ""
+            if pool_pos != position_filter:
                 continue
         pool_metrics.append(pm)
 

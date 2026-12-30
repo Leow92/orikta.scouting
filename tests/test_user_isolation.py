@@ -105,3 +105,57 @@ class TestConversationEndpoints:
         listed = client.get("/api/conversations").json()["conversations"]
         assert owner_id in [c["id"] for c in listed]
         assert client.get(f"/api/conversations/{owner_id}").status_code == 200
+
+
+class TestChatOwnership:
+    """Second external review, item 2: conversation_id must be checked
+    against the session user BEFORE writing — a foreign conversation_id
+    gets 404, never a cross-user write. Failing-test-first: these were
+    written BEFORE the fix and failed (foreign ids were accepted and
+    written into the owner's history)."""
+
+    @pytest.fixture()
+    def client(self, monkeypatch):
+        monkeypatch.setattr(server, "QA_USER", "leonard")
+        monkeypatch.setattr(server, "QA_PASSWORD", "owner-pass")
+        monkeypatch.setattr(server, "GUEST_USER", "guest")
+        monkeypatch.setattr(server, "GUEST_PASSWORD", "guest-pass")
+        monkeypatch.setattr(server, "SESSION_SECRET", "test-secret")
+        return TestClient(server.app)
+
+    @staticmethod
+    def _login(client, user, pw):
+        r = client.post("/api/login", json={"user": user, "password": pw})
+        assert r.status_code == 200
+
+    def test_foreign_conversation_id_gets_404(self, client):
+        owner_id = chat_store.create_conversation("owner secret", user="leonard")
+        self._login(client, "guest", "guest-pass")
+        # filler message: exercises the write path without pipeline calls
+        r = client.post("/api/chat", json={
+            "message": "ok merci", "conversation_id": owner_id})
+        assert r.status_code == 404, (
+            f"foreign conversation_id must 404, got {r.status_code}")
+
+    def test_no_cross_user_write(self, client):
+        owner_id = chat_store.create_conversation("owner secret", user="leonard")
+        self._login(client, "guest", "guest-pass")
+        client.post("/api/chat", json={
+            "message": "ok merci", "conversation_id": owner_id})
+        conv = chat_store.get_conversation(owner_id, user="leonard")
+        messages = conv["messages"] if conv else []
+        assert messages == [], (
+            f"guest wrote into the owner's conversation: {messages}")
+
+    def test_own_conversation_id_accepted(self, client):
+        owner_id = chat_store.create_conversation("owner thread", user="leonard")
+        self._login(client, "leonard", "owner-pass")
+        r = client.post("/api/chat", json={
+            "message": "ok merci", "conversation_id": owner_id})
+        assert r.status_code == 200
+
+    def test_owns_conversation_store_check(self):
+        owner_id = chat_store.create_conversation("owner thread", user="leonard")
+        assert chat_store.owns_conversation(owner_id, "leonard") is True
+        assert chat_store.owns_conversation(owner_id, "guest") is False
+        assert chat_store.owns_conversation(999999, "leonard") is False

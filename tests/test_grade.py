@@ -70,7 +70,7 @@ def _run(target: dict, pool: list[dict] | None = None, **kwargs):
     with patch("tools.grade.search_player", return_value=[target]), \
          patch("tools.grade.pick_best_player", return_value=target), \
          patch("tools.grade.get_player_by_id", return_value=[target]), \
-         patch("tools.grade.get_league_players", return_value=(pool if pool is not None else _pool())):
+         patch("tools.grade.get_league_pool", return_value=(pool if pool is not None else _pool())):
         return grade_players(["R. Duval"], **kwargs)
 
 

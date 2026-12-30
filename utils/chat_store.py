@@ -155,6 +155,19 @@ def get_conversation(conversation_id: int, user: str = "") -> dict | None:
     }
 
 
+def owns_conversation(conversation_id: int, user: str) -> bool:
+    """Lightweight ownership check — True iff the conversation exists and
+    belongs to `user`. Used by the chat endpoint BEFORE any write: a
+    foreign conversation_id must 404, never write (second external
+    review, item 2)."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM conversations WHERE id = ? AND user = ?",
+            (conversation_id, user),
+        ).fetchone()
+        return row is not None
+
+
 def delete_conversation(conversation_id: int, user: str = "") -> bool:
     with _connect() as conn:
         cur = conn.execute(

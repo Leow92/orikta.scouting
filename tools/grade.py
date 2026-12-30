@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from utils.api_football import (
-    search_player, get_player_by_id, get_league_players,
+    search_player, get_player_by_id, get_league_pool,
     best_stats_entry, pick_best_player, current_season,
 )
 from utils.percentile_engine import (
@@ -174,7 +174,7 @@ def grade_players(
         pool: list[dict] = []
         if league_id:
             pipeline_log.log(f"[grade] Fetching league pool: {league_name} (id={league_id})…")
-            pool = get_league_players(league_id, season, max_pages=5)
+            pool = get_league_pool(league_id, season)
         if not pool:
             # Without a pool every percentile falls back to 50 — the grade
             # would look like a real number while being pure noise.

@@ -403,6 +403,19 @@ def get_league_players(league_id: int, season: int, max_pages: int = 5) -> list[
 # ------------------------------------------------------------------ #
 # Selection helpers                                                    #
 # ------------------------------------------------------------------ #
+# The one percentile-pool page limit — shared by every tool so the same
+# player gets IDENTICAL percentiles from analyze, compare and grade
+# (second external review, item 3).
+POOL_MAX_PAGES = 50
+
+
+def get_league_pool(league_id: int, season: int) -> list[dict]:
+    """The shared percentile pool: get_league_players with ONE fixed page
+    limit. All tools must fetch their pool through this function — never
+    call get_league_players directly with a tool-specific limit."""
+    return get_league_players(league_id, season, max_pages=POOL_MAX_PAGES)
+
+
 def best_stats_entry(player_obj: dict) -> dict | None:
     """Return the statistics entry with the most minutes, preferring
     major-league competitions over cups and lower divisions.

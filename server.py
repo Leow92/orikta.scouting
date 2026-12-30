@@ -233,6 +233,10 @@ async def require_auth(request: Request) -> str:
     return user
 
 
+# Rewrite-skip gate: disabled by default (see chat endpoint rationale).
+_REWRITE_SKIP_ENABLED = os.getenv("ORIKTA_REWRITE_SKIP_GATE", "0") == "1"
+
+
 def _client_ip(request: Request) -> str:
     """Real client IP — first X-Forwarded-For hop behind nginx."""
     fwd = request.headers.get("x-forwarded-for", "")
@@ -447,6 +451,12 @@ def chat(body: ChatBody, request: Request,
     if not message:
         raise HTTPException(status_code=400, detail="Empty message")
 
+    # ---- conversation ownership: a foreign conversation_id must 404
+    # BEFORE any write — never a cross-user write (review item 2) ----
+    if user and body.conversation_id is not None:
+        if not chat_store.owns_conversation(body.conversation_id, user):
+            raise HTTPException(status_code=404, detail="Conversation not found")
+
     # ---- deterministic guardrails — cheapest checks first ----
     ok, n = guardrails.check_length(message)
     if not ok:
@@ -513,15 +523,26 @@ def chat(body: ChatBody, request: Request,
                     return
 
                 # ---- follow-ups: resolve references into a standalone question ----
-                # gate: a standalone follow-up skips the rewriter LLM call
+                # Follow-ups ALWAYS go through the rewriter. The rewrite_skip
+                # gate is DISABLED (default): its only value was saving ~0.5s
+                # on standalone follow-ups, but a false positive (a pronoun
+                # like "compare le avec Isak" scored as standalone) leaves
+                # the reference unresolved and breaks the answer — a
+                # correctness cost far above the latency saving. The
+                # rewriter itself already returns standalone queries
+                # unchanged (rewriter_v0.2), so always rewriting is safe.
+                # Re-enable with ORIKTA_REWRITE_SKIP_GATE=1.
                 query = message
                 if body.history:
-                    rw = gates.check_rewrite(message)
-                    if rw.fires:
-                        gates_fired.append("rewrite_skip")
-                        pipeline_log.log(
-                            f"[gates] rewrite_skip FIRED (score={rw.score:.3f}) — "
-                            "standalone follow-up, rewriter skipped", level="success")
+                    if _REWRITE_SKIP_ENABLED:
+                        rw = gates.check_rewrite(message)
+                        if rw.fires:
+                            gates_fired.append("rewrite_skip")
+                            pipeline_log.log(
+                                f"[gates] rewrite_skip FIRED (score={rw.score:.3f}) — "
+                                "standalone follow-up, rewriter skipped", level="success")
+                        else:
+                            query = rewrite_followup(message, body.history)
                     else:
                         query = rewrite_followup(message, body.history)
                 rewritten = None

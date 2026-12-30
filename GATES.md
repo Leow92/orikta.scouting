@@ -8,6 +8,14 @@ decision model (TypeSafe) and calibrated with [cfar](https://pypi.org/project/cf
 | `out_of_scope` | query is not football-player scouting | block before the router loop |
 | `rewrite_skip` | a follow-up is already standalone | skip the rewriter LLM call |
 
+**Status:** `rewrite_skip` is **disabled by default** — a production false
+positive (a pronoun follow-up like "compare le avec Isak" scored as
+standalone) left the reference unresolved and broke the answer, while its
+only value was ~0.5s of latency. Follow-ups now always go through the
+rewriter (v0.2 returns standalone queries unchanged). Re-enable with
+`ORIKTA_REWRITE_SKIP_GATE=1`. `out_of_scope` is live at v0.7
+(threshold 0.0541, H1 recall 1.00).
+
 ---
 
 ## 1. Context & need
@@ -47,7 +55,7 @@ The scope gate runs **on the resolved query**: raw follow-up fragments
 
 | File | Role |
 |---|---|
-| `prompts/gate_out_of_scope_v0.5.j2` | versioned scorer instruction (scope) |
+| `prompts/gate_out_of_scope_v0.7.j2` | versioned scorer instruction (scope) |
 | `prompts/gate_rewrite_skip_v0.1.j2` | versioned scorer instruction (rewrite) |
 | `utils/jev_client.py` | Jev Noul client — model pinned `jev-1.16.0` |
 | `evals/gate_datasets.py` | H0/H1 datasets + global held-out split |
@@ -102,8 +110,10 @@ The scope gate runs **on the resolved query**: raw follow-up fragments
 | 0.06 probability atom + 0.07–0.16 uncertainty band | grew H0 datasets, few-shot boundary examples, per-route budgets |
 | Injury-replacement & club-level queries blocked (v0.2) | new H0 families + instructions |
 | Nationality queries blocked (v0.3); form/grade phrasings blocked (v0.4); playing-style blocked (v0.5) | same loop — the honest-uncertainty band shrinks each round |
+| Identity/capability queries blocked (v0.6) | identity H0 family + router identity rule |
+| Stat-count & club-affiliation queries blocked (v0.7) | 8 H0 entries + 6 template families |
 
-**Result (v0.5):**
+**Result (v0.5 snapshot — scope gate has since moved to v0.7, threshold 0.0541, H1 recall 1.00):**
 
 | Route | Threshold | H1 recall (calib) | Held-out exceedances | Verdict |
 |---|---|---|---|---|

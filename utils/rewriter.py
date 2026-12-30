@@ -58,7 +58,7 @@ def rewrite_followup(query: str, history: list[dict] | None) -> str:
         return query
     try:
         prompt = render(
-            "rewriter_v0.1.j2",
+            "rewriter_v0.2.j2",
             conversation=_conversation_block(history),
             query=query,
         )

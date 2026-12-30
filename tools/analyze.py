@@ -5,7 +5,7 @@ import textwrap
 import pandas as pd
 
 from utils.api_football import (
-    search_player, get_player_by_id, get_league_players,
+    search_player, get_player_by_id, get_league_pool,
     best_stats_entry, pick_best_player, current_season,
 )
 from utils.percentile_engine import (
@@ -419,7 +419,7 @@ def analyze_player(
         pool: list[dict] = []
         if league_id:
             pipeline_log.log(f"[analyze] Fetching league pool: {league_name} (id={league_id}), season {season}…")
-            pool = get_league_players(league_id, season, max_pages=50 if include_similar else 5)
+            pool = get_league_pool(league_id, season)
             if not pool:
                 pipeline_log.log(f"[analyze] No pool data for {league_name} season {season} — percentiles unavailable", level="warning")
                 scout_df = build_scout_df(player_obj, [], position_filter=position_str)
