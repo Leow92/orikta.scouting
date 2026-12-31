@@ -54,9 +54,20 @@ def _enrichment_for(name: str) -> tuple[str, dict | None]:
     """(display_name, enrichment-or-None) — fail-soft per player."""
     resolved = _resolve_player(name)
     if not resolved:
-        pipeline_log.log(f"[market_value] Player not found: {name}",
-                         level="warning")
-        return name.title(), None
+        pipeline_log.log(f"[market_value] Not in API-football: {name}",
+                         level="info")
+        # The player can still exist on Transfermarkt (AF's search index is
+        # narrower than its squad data) — fall back to a by-name TM lookup.
+        try:
+            enr = market_value_enrichment(None, name)
+        except Exception as e:
+            pipeline_log.log(f"[market_value] Enrichment failed for {name}: {e}",
+                             level="warning")
+            enr = None
+        if not enr:
+            pipeline_log.log(f"[market_value] No Transfermarkt data for {name}",
+                             level="info")
+        return name.title(), enr
     display, af_id, info = resolved
     try:
         enr = market_value_enrichment(af_id, search_name(info) or display)

@@ -134,9 +134,14 @@ class TestEdgeCases:
         def _resolve(name):
             return ("E. Haaland", 1, {}) if name == "Haaland" else None
         monkeypatch.setattr(mv, "_resolve_player", _resolve)
-        monkeypatch.setattr(
-            mv, "market_value_enrichment",
-            lambda af_id, name: {"current": HISTORY[-1], "history": HISTORY})
+
+        def _enrich(af_id, name):
+            # Real behavior: unresolved players still get a by-name TM
+            # lookup, but "Ghost" is on no sheet anywhere.
+            if af_id is None and name != "Haaland":
+                return None
+            return {"current": HISTORY[-1], "history": HISTORY}
+        monkeypatch.setattr(mv, "market_value_enrichment", _enrich)
         out = mv.market_value_report(["Haaland", "Ghost"], language="English")
         assert "€150M" in out
         assert "Ghost" in out

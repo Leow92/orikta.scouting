@@ -82,10 +82,10 @@ MAJOR_LEAGUE_IDS: set[int] = {
     78,   # Bundesliga (Germany)
     135,  # Serie A (Italy)
     61,   # Ligue 1 (France)
+    62,   # Ligue 2 (France) — first-class scope in this app
     # Europe — tier-2 domestic
     40,   # EFL Championship (England)
     79,   # 2. Bundesliga (Germany)
-    62,   # Ligue 2 (France)
     136,  # Serie B (Italy)
     141,  # Segunda División (Spain)
     95,   # Liga Portugal 2
@@ -276,6 +276,9 @@ def _get(endpoint: str, params: dict, timeout: int = 20,
 SEARCH_LEAGUES: list[int] = [
     # Big-5 Europe (most players live here)
     39, 140, 78, 135, 61,
+    # Ligue 2 — first-class scope in this app (discover covers it; French
+    # queries hit it constantly), not a tier-2 afterthought
+    62,
     # Other major European top flights
     94, 88, 203, 144, 207, 197, 113, 119, 235, 283, 218,
     # Saudi Pro League (Ronaldo, Benzema…) + other Middle East
@@ -285,7 +288,7 @@ SEARCH_LEAGUES: list[int] = [
     # Asia
     169, 292,
     # European tier-2 (talented youngsters, loan players)
-    40, 79, 62, 136, 141, 95,
+    40, 79, 136, 141, 95,
 ]
 
 # Disk-cache TTL for name searches: squad data goes stale slowly, but a
