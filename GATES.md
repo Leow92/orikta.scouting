@@ -13,8 +13,8 @@ positive (a pronoun follow-up like "compare le avec Isak" scored as
 standalone) left the reference unresolved and broke the answer, while its
 only value was ~0.5s of latency. Follow-ups now always go through the
 rewriter (v0.2 returns standalone queries unchanged). Re-enable with
-`ORIKTA_REWRITE_SKIP_GATE=1`. `out_of_scope` is live at v0.7
-(threshold 0.0541, H1 recall 1.00).
+`ORIKTA_REWRITE_SKIP_GATE=1`. `out_of_scope` is live at v0.8
+(threshold 0.0491, H1 recall 1.00).
 
 ---
 
@@ -112,8 +112,9 @@ The scope gate runs **on the resolved query**: raw follow-up fragments
 | Nationality queries blocked (v0.3); form/grade phrasings blocked (v0.4); playing-style blocked (v0.5) | same loop — the honest-uncertainty band shrinks each round |
 | Identity/capability queries blocked (v0.6) | identity H0 family + router identity rule |
 | Stat-count & club-affiliation queries blocked (v0.7) | 8 H0 entries + 6 template families |
+| Market-value queries for named players blocked (v0.8); elliptical correction fragments blocked ("pour le poste de gardien pardon") | market-value H0 cases + 2 template families; correction-refinement rule in the prompt + 2 template families |
 
-**Result (v0.5 snapshot — scope gate has since moved to v0.7, threshold 0.0541, H1 recall 1.00):**
+**Result (v0.5 snapshot — scope gate has since moved to v0.8, threshold 0.0491, H1 recall 1.00):**
 
 | Route | Threshold | H1 recall (calib) | Held-out exceedances | Verdict |
 |---|---|---|---|---|

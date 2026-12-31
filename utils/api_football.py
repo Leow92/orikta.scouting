@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 import os
+import threading
 import time
 from copy import deepcopy
 from datetime import date
@@ -24,8 +25,13 @@ _BASE = "https://v3.football.api-sports.io"
 # directory can't be created (e.g. read-only filesystem in some cloud envs).
 try:
     import requests_cache as _rc
+    from utils.sqlite_cache_threadsafety import apply as _sqlite_ts_apply
+    _sqlite_ts_apply()
     _CACHE_DIR = Path(__file__).parent.parent / ".cache"
     _CACHE_DIR.mkdir(exist_ok=True)
+
+    # NOTE: session-level expire_after is a plain TTL — requests-cache 1.2.0
+    # supports no callable form.  Error-body handling lives in _get instead.
     _session: requests.Session = _rc.CachedSession(
         cache_name=str(_CACHE_DIR / "api_football"),
         backend="sqlite",
@@ -181,27 +187,83 @@ def _headers() -> dict[str, str]:
 _RATE_LIMIT_RETRIES = 4
 _RATE_LIMIT_BASE_DELAY = 3.0  # seconds; doubles on each retry
 
+# Minimum spacing between api-football NETWORK calls (cache hits bypass
+# this).  A 10-player lookup burst fires a dozen searches in under a
+# second and trips the per-minute limit; paced calls stay under it and
+# let the cache absorb repeats.  Env-tunable for higher plans.
+# Daily quota is the real limit (thousands of calls/day); the floor only
+# smooths short bursts so 429s stay rare.  Retry-on-429 in _get is the
+# safety net.
+_AF_MIN_INTERVAL = float(os.getenv("ORIKTA_AF_MIN_INTERVAL", "0.25"))
+_af_pace_lock = threading.Lock()
+_af_next_slot = 0.0
 
-def _get(endpoint: str, params: dict, timeout: int = 20) -> dict:
+
+def _af_pace() -> None:
+    """Sleep until the reserved network-call slot opens (no reservation).
+
+    Reserved by _af_reserve() after a live request; cache hits never touch
+    the slot, so cached lookups stay instant even under concurrency."""
+    if _af_next_slot > (now := time.monotonic()):
+        time.sleep(_af_next_slot - now)
+
+
+def _af_reserve() -> None:
+    """Schedule the next live network call one interval out."""
+    global _af_next_slot
+    with _af_pace_lock:
+        _af_next_slot = max(time.monotonic(), _af_next_slot) + _AF_MIN_INTERVAL
+
+
+def _rate_limited(data: dict) -> bool:
+    """API-football reports throttling as 200 + errors + empty response.
+
+    Only throttling errors count.  Validation errors (e.g. "The Search
+    field may only contain alpha-numeric characters") share the same
+    response shape — retrying them just burns the backoff budget on a
+    deterministic failure (~45s per call)."""
+    errors = data.get("errors")
+    if not errors or data.get("response"):
+        return False
+    if isinstance(errors, dict):
+        keys = {k.lower() for k in errors}
+        return bool(keys & {"ratelimit", "token"}) or any(
+            "rate limit" in str(v).lower() for v in errors.values())
+    return "rate limit" in str(errors).lower()
+
+
+def _get(endpoint: str, params: dict, timeout: int = 20,
+         cacheable: bool = True, ttl: int = 24 * 3600) -> dict:
     """HTTP GET with automatic retry on 429 Too Many Requests.
 
     Respects the Retry-After response header when present; otherwise
     uses exponential backoff starting at _RATE_LIMIT_BASE_DELAY seconds.
+    Rate-limited bodies (200 + errors, the free-plan flavor) retry the
+    same way — they must not surface as empty results.
+
+    `cacheable=False` skips the disk cache entirely.  Cached entries live
+    `ttl` seconds (default 24h); name searches use a shorter TTL.
     """
     for attempt in range(_RATE_LIMIT_RETRIES + 1):
+        _af_pace()
         resp = _session.get(
             f"{_BASE}/{endpoint}",
             headers=_headers(),
             params=params,
             timeout=timeout,
+            expire_after=ttl if cacheable else 0,
         )
-        if resp.status_code == 429 and attempt < _RATE_LIMIT_RETRIES:
+        if not getattr(resp, "from_cache", False):
+            _af_reserve()
+        data = resp.json() if resp.status_code == 200 else {}
+        if (resp.status_code == 429 or _rate_limited(data)) \
+                and attempt < _RATE_LIMIT_RETRIES:
             retry_after = resp.headers.get("Retry-After")
             delay = float(retry_after) if retry_after else _RATE_LIMIT_BASE_DELAY * (2 ** attempt)
             time.sleep(delay)
             continue
         resp.raise_for_status()
-        return resp.json()
+        return data
     resp.raise_for_status()  # exhausted retries — surface the error
     return {}  # unreachable, satisfies type checker
 
@@ -226,11 +288,36 @@ SEARCH_LEAGUES: list[int] = [
     40, 79, 62, 136, 141, 95,
 ]
 
+# Disk-cache TTL for name searches: squad data goes stale slowly, but a
+# shorter TTL keeps transfer-window drift bounded.  Rate-limited responses
+# never reach the cache (_get retries them until healthy or exhausted).
+_SEARCH_TTL = 6 * 3600
+
 @_ttl_cache(ttl=12 * 3600)
 def _search_in_league(name: str, league_id: int, season: int) -> list[dict]:
-    """Name search within a single league/season. Cached per (name, league, season)."""
-    data = _get("players", {"search": name, "league": league_id, "season": season})
+    """Name search within a single league/season.  Memoized in-process per
+    (name, league, season); disk-cached for _SEARCH_TTL so warm lookups
+    skip the pacer entirely.  Rate-limited empty bodies are retried inside
+    _get and never cached, so the poison problem that forced cacheable=False
+    (a name dead for 24h) cannot recur.
+
+    The query is sanitized: API-football accepts only ASCII letters,
+    digits and spaces — accents ("Mbappé") and dots ("E. Haaland") get a
+    validation error back.  Surname-only variants match the abbreviated
+    stored names ("K. Mbappé")."""
+    data = _get("players", {"search": _search_term(name),
+                            "league": league_id,
+                            "season": season}, ttl=_SEARCH_TTL)
     return data.get("response", [])
+
+
+def _search_term(name: str) -> str:
+    """API-search-safe term: ASCII letters, digits and single spaces."""
+    import re
+    import unicodedata
+    s = unicodedata.normalize("NFKD", name)
+    s = s.encode("ASCII", "ignore").decode()
+    return " ".join(re.findall(r"[A-Za-z0-9]+", s)).strip()
 
 def _normalize_name(s: str) -> str:
     """Lowercase, strip accents and apostrophes for fuzzy comparison."""
@@ -264,9 +351,17 @@ def _search_variants(name: str) -> list[str]:
     first_stripped = _strip(first) if first else ""
 
     seen, variants = set(), []
-    # Try full name first, then first name (more distinctive than last for
-    # players with common surnames like Davies, Silva, Müller), then last name.
-    for v in [name, first, last, full_stripped, first_stripped, last_stripped]:
+    # Abbreviated queries ("E. Haaland") NEVER match — API-football only
+    # prefix-matches its abbreviated stored names, and the initial form
+    # matches nothing.  Searching the surname first saves a full sweep of
+    # 33 leagues against a doomed variant (~quota minute on the free plan).
+    if first.endswith("."):
+        ordered = [last, last_stripped, name, first, full_stripped, first_stripped]
+    else:
+        # Try full name first, then first name (more distinctive than last for
+        # players with common surnames like Davies, Silva, Müller), then last name.
+        ordered = [name, first, last, full_stripped, first_stripped, last_stripped]
+    for v in ordered:
         v = v.strip()
         if v and v not in seen:
             seen.add(v)
@@ -352,9 +447,16 @@ def search_player(name: str, season: int | None = None) -> list[dict]:
     commit_threshold = 3 if len(q_parts) >= 2 else 1
 
     fallback: list[dict] = []
+    variants = _search_variants(name)
 
-    for search_name in _search_variants(name):
-        for league_id in SEARCH_LEAGUES:
+    # League-outer loop: each league gets one pass over the name variants,
+    # so a match in an early league costs at most one variant sweep — the
+    # variant-outer order burned up to 33 league calls per DOOMED variant
+    # (an unmatched full name sweeps every league before the surname
+    # variant is ever tried), which on a paced free-plan budget meant
+    # minutes per unknown name.
+    for league_id in SEARCH_LEAGUES:
+        for search_name in variants:
             results = _search_in_league(search_name, league_id, season)
             if not results:
                 continue

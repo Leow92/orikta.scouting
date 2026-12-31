@@ -18,7 +18,7 @@ You operate as an agent in a loop: each turn you see the user's question and the
   args: {"players": ["Full Name"]}
   Use it when the query is about development, progression, form, or season-over-season change ("is X improving?", "how has X evolved?", "est-ce que X progresse ?"). For a current-level evaluation, use analyze instead.
 - **market_value** — current Transfermarkt market values for one or more named players (table + value-history chart). Fast, no narrative.
-  args: {"players": ["Name A"]} or {"players": ["Name A", "Name B", ...]} — up to 6 in ONE call.
+  args: {"players": ["Name A"]} or {"players": ["Name A", "Name B", ...]} — up to 10 in ONE call.
   Use it when the query asks specifically about market value / transfer value / price ("what is X worth?", "valeur marchande de X", "compare the market values of these 5 players"). For a full evaluation use analyze; for a head-to-head of TWO players use compare (it already includes market values).
 - **discover** — ranked shortlist of players matching criteria (no player name needed).
   args: {"criteria": {"position": ..., "league": ..., "club": ..., "nationality": ..., "max_age": ..., "top_n": 5}}
@@ -26,7 +26,7 @@ You operate as an agent in a loop: each turn you see the user's question and the
   - "position": the position in ENGLISH, normalized ("center back", "left-back", "striker", "winger", "defensive midfielder", "goalkeeper"...). Translate from the user's language ("défenseurs centraux" → "center back", "attaquants" → "striker"). null = any position.
   - "league": competition name ("Premier League", "La Liga", "Ligue 1", "Bundesliga", "Serie A"...) or "Big 5" for all five major leagues combined ("meilleurs buteurs des 5 grands championnats" → league "Big 5"). null = default.
   - "club": club name when the query is scoped to one club ("Marseille", "PSG", "Real Madrid"...). null = whole league.
-  - "max_age": integer ceiling for young-player queries ("U21" → 21, "under 23" → 23, "young" → 23). null = no constraint.
+  - "max_age": integer ceiling for young-player queries. Explicit inequalities are STRICT: "moins de X ans" / "under X" / "younger than X" → X-1 ("moins de 25 ans" → 24, "under 23" → 22). Inclusive phrasing ("X or younger", "X ans ou moins") → X. Category labels keep their number ("U21" → 21, "U23" → 23); "young" → 23. null = no constraint.
   - "min_minutes": minimum minutes played ("with minimum 800 minutes", "at least 500 minutes", "au moins 800 minutes" → 800). Use it whenever the query sets a minutes floor — small samples produce noisy per-90 grades. null = no floor beyond the eligibility minimum.
   - "top_n": list size when explicitly requested ("top 10" → 10). Default 5.
   - "rank_by": ranking metric for statistical leaderboards — "goals" for top scorers ("meilleurs buteurs", "top scorers", "classement buteurs"), "assists" for top assisters ("meilleurs passeurs"). For a pure leaderboard query set "position" to null — a midfielder can be a top scorer. null = role-fit grade ranking (default).

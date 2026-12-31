@@ -9,6 +9,9 @@
 
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor, wait
+
 from utils.api_football import (
     search_player, pick_best_player, current_season,
 )
@@ -21,8 +24,9 @@ import utils.pipeline_log as pipeline_log
 SEPARATOR = "\n\n---\n\n"
 
 # One call handles the whole query — cap keeps a runaway argument list
-# from fanning out into dozens of TM lookups.
-MAX_PLAYERS = 6
+# from fanning out into dozens of TM lookups.  10 covers top-10 queries
+# (the most common multi-player ask) in a single call.
+MAX_PLAYERS = 10
 
 
 def _t(en: str, fr: str, language: str) -> str:
@@ -87,7 +91,40 @@ def market_value_report(
         names = names[:MAX_PLAYERS]
 
     pipeline_log.log(f"[market_value] Looking up {len(names)} player(s): {names}")
-    resolved = [_enrichment_for(n) for n in names]
+    # Parallel per-player enrichment — I/O-bound, so wall time is the
+    # slowest lookup instead of the sum.  One worker per player and a hard
+    # per-player deadline (ORIKTA_MV_TIMEOUT sec, default 15): a slow or
+    # hung lookup degrades to "value not found" instead of blocking the
+    # report.  Cold lookups share one API pacer, so the deadline must
+    # cover a few paced calls; warm (cached) lookups finish in ~1s.
+    timeout_s = float(os.environ.get("ORIKTA_MV_TIMEOUT", "15"))
+    # Not a `with` block: __exit__ joins workers, which would wait out any
+    # hung lookup.  A timed-out worker keeps running in the background and
+    # its late result is discarded; shutdown(wait=False) returns at once.
+    ex = ThreadPoolExecutor(max_workers=len(names))
+    fut_of = {n: ex.submit(_enrichment_for, n) for n in names}
+    name_of = {fut: n for n, fut in fut_of.items()}
+    done, pending = wait(fut_of.values(), timeout=timeout_s)
+    ex.shutdown(wait=False, cancel_futures=True)
+    for fut in pending:
+        fut.cancel()
+        pipeline_log.log(
+            f"[market_value] Lookup timed out after {timeout_s:.0f}s: "
+            f"{name_of[fut]}", level="warning")
+    by_name: dict[str, tuple[str, dict | None]] = {}
+    for fut in done:
+        name = name_of[fut]
+        try:
+            by_name[name] = fut.result()
+        except Exception as e:
+            pipeline_log.log(
+                f"[market_value] Lookup failed for {name}: {e}",
+                level="warning")
+            by_name[name] = (name.title(), None)
+    for fut in pending:
+        name = name_of[fut]
+        by_name.setdefault(name, (name.title(), None))
+    resolved = [by_name[n] for n in names]
     if not any(enr for _, enr in resolved):
         return _t(
             "❌ No market-value data found for: "

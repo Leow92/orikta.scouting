@@ -354,20 +354,22 @@ def _mv_traces(history: List[dict], name: str, color: str,
     )
 
 
-def _mv_layout(title_text: str) -> dict:
+def _mv_layout(show_legend: bool = False) -> dict:
+    # No chart title: every embed sits directly under a section header
+    # naming the player(s) and the metric — a plotly title would repeat it.
+    # Legend off by default too: the adjacent table is the name list, and
+    # hover identifies each line.  Only the 2-line duo chart keeps one.
     return dict(
-        title=dict(text=title_text, font=dict(size=14, color=THEME["font"])),
-        title_x=0.5,
         paper_bgcolor=THEME["paper_bg"],
         plot_bgcolor=THEME["paper_bg"],
         font=dict(color=THEME["font"], size=11),
         yaxis=dict(tickprefix="€", ticksuffix="M", gridcolor=THEME["axis_grid"],
                    zerolinecolor=THEME["axis_grid"], tickfont=dict(size=10)),
         xaxis=dict(gridcolor=THEME["axis_grid"], tickfont=dict(size=10)),
-        showlegend=True,
+        showlegend=show_legend,
         legend=dict(orientation="h", yanchor="bottom", y=1.02,
                     xanchor="center", x=0.5, bgcolor="rgba(0,0,0,0)"),
-        margin=dict(l=50, r=20, t=40, b=30),
+        margin=dict(l=50, r=20, t=26 if show_legend else 12, b=30),
         hoverlabel=dict(bgcolor="#1F2937", font_size=12, font_color="#F9FAFB",
                         namelength=-1),
     )
@@ -384,18 +386,12 @@ def create_market_value_figure(
     shape).  None when there is nothing to plot."""
     if not history:
         return None
-    pts, recent = _mv_window(history, months)
+    pts, _ = _mv_window(history, months)
     if len(pts) < 2:
         return None
-    if str(language).lower().startswith("fr"):
-        title = (f"Valeur marchande — {months} derniers mois" if recent
-                 else "Valeur marchande — historique récent")
-    else:
-        title = (f"Market value — last {months} months" if recent
-                 else "Market value — recent history")
     fig = go.Figure(data=_mv_traces(
         pts, player_name, THEME["player_line"], THEME["player_fill"]))
-    fig.update_layout(**_mv_layout(title))
+    fig.update_layout(**_mv_layout())
     fig.update_layout(height=280)
     return fig
 
@@ -414,32 +410,27 @@ def create_market_value_figure_multi(
     series: list[tuple[str, List[dict]]],
     language: str,
     months: int = 18,
+    show_legend: bool = False,
 ) -> go.Figure | None:
     """N-player market-value chart on shared axes — `series` is
     (player_name, history) pairs; players without a plottable history are
-    skipped.  None when nothing plots."""
+    skipped.  None when nothing plots.  Legend off by default: the chart
+    always sits under a table naming the players, and hover identifies
+    each line — colored lines carry the rest."""
     plottable: list[tuple[str, List[dict]]] = []
-    recent = False
     for name, history in series:
         if not history:
             continue
         pts, rec = _mv_window(history, months)
         if len(pts) >= 2:
             plottable.append((name, pts))
-            recent = recent or rec
     if not plottable:
         return None
-    if str(language).lower().startswith("fr"):
-        title = (f"Valeur marchande — {months} derniers mois" if recent
-                 else "Valeur marchande — historique récent")
-    else:
-        title = (f"Market value — last {months} months" if recent
-                 else "Market value — recent history")
     fig = go.Figure()
     for i, (name, pts) in enumerate(plottable):
         color, fill = _MV_SERIES_COLORS[i % len(_MV_SERIES_COLORS)]
         fig.add_trace(_mv_traces(pts, name, color, fill))
-    fig.update_layout(**_mv_layout(title))
+    fig.update_layout(**_mv_layout(show_legend))
     fig.update_layout(height=280)
     return fig
 
@@ -452,7 +443,8 @@ def create_market_value_figure_duo(
     language: str,
     months: int = 18,
 ) -> go.Figure | None:
-    """Two-player market-value chart on shared axes."""
+    """Two-player market-value chart on shared axes.  Keeps its legend:
+    with two lines it is the only color-to-name map on the chart."""
     return create_market_value_figure_multi(
         [(name_a, history_a), (name_b, history_b)],
-        language, months=months)
+        language, months=months, show_legend=True)

@@ -29,6 +29,9 @@ _ASSISTANT_CAP = 400      # chars of assistant text per turn (answer layer's
                           # verdict sits on top, so leading names survive)
 
 _CITE_MARKER = re.compile(r"\s*\[\d+\]")
+# Ranking-table row: | 1 | **J. Jacquet** | Liverpool | …  — first cell is
+# the rank, second the player name.  Only our own tool tables match this.
+_RANK_ROW = re.compile(r"^\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|")
 _FRENCH_MARKERS = re.compile(
     r"[àâçéèêëîïôùûüœ]"
     r"|\b(qui|le|la|les|des|une?|et|du|au|aux|avec|pour|dans|est|meilleurs?"
@@ -47,6 +50,27 @@ def _guess_language(text: str) -> str:
     return "Français" if _FRENCH_MARKERS.search(text or "") else "English"
 
 
+def _ranked_players(history: list[dict]) -> list[str]:
+    """Player names of the most recent ranking table in the history, in
+    rank order — extracted deterministically.  A small rewriter model
+    parsing a wide markdown table drops middle rows; handed a flat list,
+    it only has to copy."""
+    for m in reversed(history[-_HISTORY_TURNS:]):
+        if m.get("role") != "assistant":
+            continue
+        names: list[str] = []
+        for line in (m.get("content") or "").splitlines():
+            hit = _RANK_ROW.match(line.strip())
+            if not hit:
+                continue
+            name = hit.group(2).strip().strip("*").strip()
+            if name and not name[0].isdigit() and name not in names:
+                names.append(name)
+        if names:
+            return names
+    return []
+
+
 def _conversation_block(history: list[dict]) -> str:
     lines = []
     for m in history[-_HISTORY_TURNS:]:
@@ -60,7 +84,12 @@ def _conversation_block(history: list[dict]) -> str:
             tail = content[-half:].lstrip()
             content = f"{head} … {tail}"
         lines.append(f"{role}: {content}")
-    return "\n\n".join(lines)
+    block = "\n\n".join(lines)
+    players = _ranked_players(history)
+    if players:
+        block += ("\n\nPlayers listed in the most recent ranking, in rank "
+                  "order: " + ", ".join(players))
+    return block
 
 
 REWRITE_PROMPT = "rewriter.j2"   # shared with evals/run_rewrite_eval.py

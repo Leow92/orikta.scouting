@@ -170,6 +170,7 @@ class TestResolveFallback:
                 q = url.split("query=")[1]
 
                 class _R:
+                    status_code = 200
                     text = SEARCH_HTML if q == "Jovany Ikanga" else ""
 
                 return _R()
@@ -186,6 +187,7 @@ class TestResolveFallback:
                 calls.append(url)
 
                 class _R:
+                    status_code = 200
                     text = ""
 
                 return _R()

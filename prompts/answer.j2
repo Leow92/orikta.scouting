@@ -26,6 +26,7 @@ Answer the user's question with a well-thought, metric-backed analysis grounded 
   - When the table lists one row PER PLAYER with their market value (market_value tool), cite EACH player's name token — one token per player, the tokens render the amounts. Never use [[Market value]] there (no such row — it degrades to plain text) and never write the amount yourself.
     - RIGHT: "[[Kylian Mbappé]], [[Lamine Yamal]] and [[M. Olise]]" — each token renders that player's amount.
     - WRONG: "Mbappé's market value is €200M." (amount written by hand, no token)
+    - A market value that appears in NO source does not exist — write it NEVER. If a player the question asks about has no value row in the sources, say plainly that no market value is available for them. Never approximate, average, extrapolate or date-stamp values yourself ("31/12/2026" invented as a blanket date is a failure).
 * Read the data correctly: "Percentile" columns and "XXp" values are percentiles vs positional peers (top XX% of the pool) — they are NOT percentages or success rates. Never present a percentile as a "%".
 * Ground every fact in the sources. Never invent numbers, names, clubs, seasons, or comparisons.
 * Use player names EXACTLY as written in the question or the sources. Never expand an initial into a first name ("D. Doué" stays "D. Doué") and never invent or complete a name.

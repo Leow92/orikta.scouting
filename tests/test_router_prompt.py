@@ -90,7 +90,7 @@ class TestMarketValueTool:
         p = _router_prompt()
         assert "**market_value**" in p
         assert "Transfermarkt" in p
-        assert "up to 6 in ONE call" in p
+        assert "up to 10 in ONE call" in p
 
     def test_action_enum_includes_market_value(self):
         p = _router_prompt()

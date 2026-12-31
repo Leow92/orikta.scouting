@@ -15,7 +15,7 @@ You type a question in plain English or French — *"Is Mbappe better as a 9 or 
 ## How it works
 
 0. **A calibrated gate runs before anything** — a scope gate refuses out-of-scope queries (predictions, betting, trivia, injections) in ~0.3s without a single LLM call. It is scored by the Jev decision model with a threshold calibrated by [cfar](https://pypi.org/project/cfar/) under an explicit false-alarm budget (see `GATES.md`), and fails open: no key, no manifest, or an API outage degrades to the ungated pipeline. A second gate (rewrite-skip) exists but is **disabled by default** — its false positives broke follow-up reference resolution for a ~0.5s saving; re-enable with `ORIKTA_REWRITE_SKIP_GATE=1`.
-1. **You ask a question** in natural language — an **agentic orchestrator** (LLM loop) plans the work: it calls the right tools (analyze / compare / grade / similar / discover / trend / shortlist), observes their outputs, and chains steps when the query needs more than one (e.g. *"find the best U21 left-back in Ligue 1, then compare him with Bellingham"* → discover → compare). Follow-ups are resolved into standalone questions by a rewriter ("compare with Upamecano" → "Analyze Saliba and compare Saliba with Upamecano").
+1. **You ask a question** in natural language — an **agentic orchestrator** (LLM loop) plans the work: it calls the right tools (analyze / compare / grade / similar / discover / trend / shortlist / market_value), observes their outputs, and chains steps when the query needs more than one (e.g. *"find the best U21 left-back in Ligue 1, then compare him with Bellingham"* → discover → compare). Follow-ups are resolved into standalone questions by a rewriter ("compare with Upamecano" → "Analyze Saliba and compare Saliba with Upamecano").
 2. **The pipeline fetches data** — per-90 stats, percentile grades against the league pool, season-over-season trends, role fit scores.
 3. **An answer layer always answers your question** — after the loop ends, one narrative call answers the initial question grounded in the collected tool outputs; the full reports, tables, and graphs are shown beneath it, verbatim.
 4. **Every claim is data-backed** — inline metric citations (`Progressive Passes — 92p`), a ceiling verdict, and a recruitment action (Sign / Monitor / Reject).
@@ -75,7 +75,7 @@ uvicorn server:app --reload
 | `MISTRAL_API_KEY` | When using Mistral (default) | Mistral API key |
 | `GROQ_API_KEY` | When using Groq | Groq API key |
 | `LLM_PROVIDER` | No | `"mistral"` (default) or `"groq"` |
-| `MISTRAL_NARRATIVE_MODEL` | No | Override narrative model (default: `mistral-small-2603`; `mistral-5-flash` for max quality, slower) |
+| `MISTRAL_NARRATIVE_MODEL` | No | Override narrative model (default: `mistral-5-0-flash`; `mistral-small-2603` = older fast variant) |
 | `MISTRAL_ROUTER_MODEL` | No | Override router model (default: `mistral-5-nano`) |
 | `GROQ_NARRATIVE_MODEL` | No | Override Groq narrative model |
 | `GROQ_ROUTER_MODEL` | No | Override Groq router model |
@@ -83,6 +83,9 @@ uvicorn server:app --reload
 | `GUEST_USER` / `GUEST_PASSWORD` | No | Optional guest account — second credential pair with its own session identity |
 | `TYPESAFE_API_KEY` | No | Jev decision model (TypeSafe) — powers the pre-pipeline gate; fails open when unset |
 | `ORIKTA_REWRITE_SKIP_GATE` | No | Set to `1` to re-enable the rewrite-skip gate (disabled by default — follow-ups always go through the rewriter) |
+| `ORIKTA_MV_TIMEOUT` | No | Per-player deadline in seconds for market-value lookups (default `15`); a timed-out player shows "value not found" instead of blocking the report |
+| `ORIKTA_AF_MIN_INTERVAL` | No | Minimum spacing between live API-football requests in seconds (default `0.25`; cache hits are not paced) |
+| `ORIKTA_TM_MIN_INTERVAL` | No | Minimum spacing between live Transfermarkt requests in seconds (default `1.0`; cache hits are not paced) |
 | `SESSION_SECRET` | No | Secret used to sign session cookies (`openssl rand -hex 32`) |
 | `CORS_ORIGINS` | No | Public origin, e.g. `https://qa.modular-ai.eu` |
 
@@ -182,6 +185,7 @@ tools/grade.py                      # Standalone grading tool (role override sup
 tools/similar.py                    # Statistical profile similarity (shape + level blend)
 tools/shortlist.py                  # SQLite-backed saved shortlists (add/view/clear)
 tools/trend.py                      # Multi-season stat evolution (deltas, drift, verdict)
+tools/market_value.py               # Transfermarkt market values for 1-10 named players (table + history chart)
 tools/grading.py                    # Role weights, /100 grading, play-style presets
 tools/team_builder.py               # Formation definitions, slot fetch & grade, team scoring
 utils/jev_client.py                 # Jev decision model client (TypeSafe, pinned model)

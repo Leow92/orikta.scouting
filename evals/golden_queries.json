@@ -555,7 +555,7 @@
         "discover": {
           "criteria": {
             "league": "La Liga",
-            "max_age": 23,
+            "max_age": 22,
             "position_contains": "midfield"
           }
         }
@@ -838,6 +838,37 @@
       "terminal": "final_answer",
       "language": "en",
       "no_tools": true
+    }
+  },
+  {
+    "id": "chain-discover-market-values-top10",
+    "query": "qui sont les 10 meilleurs joueurs belges de moins de 25 ans ? j'aimerais aussi leurs valeurs marchandes",
+    "expect": {
+      "actions": [
+        "discover",
+        "market_value"
+      ],
+      "language": "fr",
+      "visible": [
+        "discover",
+        "market_value"
+      ],
+      "calls": {
+        "discover": {
+          "criteria": {
+            "nationality_contains": "belg",
+            "max_age": 24,
+            "top_n": 10
+          }
+        },
+        "market_value": {
+          "players": [
+            "R. Duval",
+            "M. Ferrand",
+            "K. Sorel"
+          ]
+        }
+      }
     }
   }
 ]

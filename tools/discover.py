@@ -607,6 +607,12 @@ def _discover_core(
             f"_Minutes minimum jouées : {min_minutes}._",
             language,
         ) + "\n"
+    if nationality_filter:
+        default_note += "\n" + _t(
+            f"_Nationality filter: {nationality_filter} — every listed player is of {nationality_filter} nationality._",
+            f"_Filtre de nationalité : {nationality_filter} — tous les joueurs listés sont de nationalité {nationality_filter}._",
+            language,
+        ) + "\n"
 
     if rank_by:
         metric_label = _t("Goals", "Buts", language) if rank_by == "goals" \

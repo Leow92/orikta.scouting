@@ -1,6 +1,6 @@
 {
   "cfar_version": "0.7.0",
-  "created_at": "2026-12-30T14:41:21.729558+00:00",
+  "created_at": "2026-12-31T12:14:43.841030+00:00",
   "system_pfa_budget": null,
   "decision_scope": "pre_pipeline_gate",
   "routes": {

@@ -43,25 +43,93 @@ _TOOL_ACTIONS = ("analyze", "compare", "grade", "similar", "discover", "shortlis
 # ------------------------------------------------------------------ #
 # LLM turn                                                             #
 # ------------------------------------------------------------------ #
+def _parse_llm_json(raw: str) -> dict | None:
+    """Parse the orchestrator's JSON response, tolerating the three ways
+    small models mangle it: code fences, prose around the object, and
+    truncation (reasoning tokens can exhaust the budget mid-JSON —
+    balancing the open braces rescues the decision).  Returns None when
+    nothing salvageable remains."""
+    if not raw:
+        return None
+    s = raw.strip()
+    if s.startswith("```"):
+        s = s.strip("` \t\r\n")
+    start = s.find("{")
+    if start == -1:
+        return None
+    s = s[start:]
+    end = s.rfind("}")
+    if end != -1:
+        s = s[:end + 1]
+    try:
+        result = json.loads(s)
+        return result if isinstance(result, dict) else None
+    except json.JSONDecodeError:
+        pass
+    repaired = _balance_json(s)
+    if repaired is not None:
+        try:
+            result = json.loads(repaired)
+            return result if isinstance(result, dict) else None
+        except json.JSONDecodeError:
+            pass
+    return None
+
+
+def _balance_json(s: str) -> str | None:
+    """Close braces/brackets and strings left open by truncation, so a
+    cut-off JSON object parses.  None when the structure is contradictory
+    (mismatched closer)."""
+    stack: list[str] = []
+    in_str = False
+    esc = False
+    for ch in s:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in "{[":
+            stack.append(ch)
+        elif ch in "}]":
+            if not stack:
+                return None
+            opener = stack.pop()
+            if (opener, ch) not in (("{", "}"), ("[", "]")):
+                return None
+    if in_str:
+        s += '"'
+    s = s.rstrip().rstrip(",")   # dangling comma from a cut member
+    closers = "".join("}" if c == "{" else "]" for c in reversed(stack))
+    return s + closers
+
+
 def _llm_turn(messages: list[dict]) -> dict | None:
     """One orchestrator LLM call (JSON mode). Returns the parsed decision
-    dict, or None when the model returned malformed JSON."""
+    dict, or None when the model returned unparseable output."""
     pipeline_log.log(f"[router] Orchestrator turn ({LLM_PROVIDER}/{ACTIVE_ROUTER_MODEL})…")
     try:
         raw = llm_route(messages=messages, max_tokens=512)
-        result = json.loads(raw)
+    except Exception as e:
+        pipeline_log.log(f"[router] Orchestrator error: {e}", level="error")
+        return {"action": "_error", "message": f"⚠️ Router error: {e}"}
+    result = _parse_llm_json(raw)
+    if result is not None:
         pipeline_log.log(
             f"[router] Action: {result.get('action', '?')} | "
             f"Language: {result.get('language', '?')}",
             level="success",
         )
         return result
-    except json.JSONDecodeError:
-        pipeline_log.log("[router] Malformed JSON from orchestrator", level="error")
-        return None
-    except Exception as e:
-        pipeline_log.log(f"[router] Orchestrator error: {e}", level="error")
-        return {"action": "_error", "message": f"⚠️ Router error: {e}"}
+    pipeline_log.log(
+        f"[router] Malformed JSON from orchestrator — raw head: "
+        f"{raw[:300]!r}", level="error")
+    return None
 
 
 # ------------------------------------------------------------------ #
