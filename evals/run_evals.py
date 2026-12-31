@@ -79,6 +79,14 @@ STUB_OUTPUTS = {
         "minutes rising (1 200 → 2 600).\n\n"
         "<!--STUB_OUTPUT_TREND-->"
     ),
+    "market_value": (
+        "### 💰 Market Values\n\n"
+        "| Player | Market value | Club |\n|---|---|---|\n"
+        "| **R. Duval** | €40M (Transfermarkt, 12/2026) | Olympique Rivois |\n"
+        "| **M. Ferrand** | €25M (Transfermarkt, 12/2026) | FC Valmont |\n"
+        "| **K. Sorel** | €15M (Transfermarkt, 12/2026) | AS Cornouaille |\n\n"
+        "<!--STUB_OUTPUT_MARKET_VALUE-->"
+    ),
 }
 
 
@@ -108,6 +116,7 @@ MARKERS = {
     "discover": "<!--STUB_OUTPUT_DISCOVER-->",
     "shortlist": "<!--STUB_OUTPUT_SHORTLIST-->",
     "trend": "<!--STUB_OUTPUT_TREND-->",
+    "market_value": "<!--STUB_OUTPUT_MARKET_VALUE-->",
 }
 
 
@@ -309,6 +318,7 @@ def run(filter_str: str | None = None) -> int:
                 patch("agents.router.discover_players", side_effect=stubber("discover")), \
                 patch("agents.router.shortlist", side_effect=stubber("shortlist")), \
                 patch("agents.router.trend_players", side_effect=stubber("trend")), \
+                patch("agents.router.market_value_report", side_effect=stubber("market_value")), \
                 patch("agents.router._validate_source_ids", side_effect=_terminal_recorder):
                 from agents.router import route_query
                 response, language = route_query(case["query"])

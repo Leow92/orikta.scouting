@@ -107,7 +107,7 @@ class TestGuards:
         out = mv.market_value_report([], language="English")
         assert "⚠️" in out
 
-    def test_cap_at_six(self, monkeypatch):
+    def test_cap_at_ten(self, monkeypatch):
         seen = []
         monkeypatch.setattr(
             mv, "_resolve_player",
@@ -115,9 +115,9 @@ class TestGuards:
         monkeypatch.setattr(
             mv, "market_value_enrichment",
             lambda af_id, name: {"current": HISTORY[-1], "history": HISTORY})
-        mv.market_value_report(["1", "2", "3", "4", "5", "6", "7", "8"],
+        mv.market_value_report([str(i) for i in range(1, 13)],
                                language="English")
-        assert len(seen) == 6
+        assert len(seen) == 10
 
     def test_user_query_kwarg_accepted(self, haaland):
         """The router passes user_query — the tool must accept it (data-only
@@ -134,9 +134,14 @@ class TestEdgeCases:
         def _resolve(name):
             return ("E. Haaland", 1, {}) if name == "Haaland" else None
         monkeypatch.setattr(mv, "_resolve_player", _resolve)
-        monkeypatch.setattr(
-            mv, "market_value_enrichment",
-            lambda af_id, name: {"current": HISTORY[-1], "history": HISTORY})
+
+        def _enrich(af_id, name):
+            # Real behavior: unresolved players still get a by-name TM
+            # lookup, but "Ghost" is on no sheet anywhere.
+            if af_id is None and name != "Haaland":
+                return None
+            return {"current": HISTORY[-1], "history": HISTORY}
+        monkeypatch.setattr(mv, "market_value_enrichment", _enrich)
         out = mv.market_value_report(["Haaland", "Ghost"], language="English")
         assert "€150M" in out
         assert "Ghost" in out

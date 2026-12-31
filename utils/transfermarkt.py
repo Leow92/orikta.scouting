@@ -8,8 +8,10 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
+import threading
 import time
 import unicodedata
 from pathlib import Path
@@ -18,6 +20,8 @@ import requests
 
 try:
     import requests_cache as _rc
+    from utils.sqlite_cache_threadsafety import apply as _sqlite_ts_apply
+    _sqlite_ts_apply()
     _CACHE_DIR = Path(__file__).parent.parent / ".cache"
     _CACHE_DIR.mkdir(exist_ok=True)
     _session: requests.Session = _rc.CachedSession(
@@ -80,6 +84,51 @@ def _parse_search_results(html: str) -> list[tuple[str, int]]:
     return hits
 
 
+# Transfermarkt is a scraping target: burst requests (a 10-player lookup
+# fans out to a search + a graph fetch each) get throttled with block
+# pages that parse to zero hits — which must never be treated as "player
+# absent", let alone cached as known-absent.
+_TM_MIN_INTERVAL = float(os.getenv("ORIKTA_TM_MIN_INTERVAL", "1.0"))
+_tm_pace_lock = threading.Lock()
+_tm_next_slot = 0.0
+_BLOCK_MARKERS = ("captcha", "attention required", "access denied",
+                  "unusual traffic", "request blocked")
+
+
+def _tm_pace() -> None:
+    """Sleep until the reserved slot opens (no reservation).  Slots are
+    reserved by _tm_reserve() after a live request; cached responses never
+    wait, so warm lookups stay instant under concurrency."""
+    if _tm_next_slot > (now := time.monotonic()):
+        time.sleep(_tm_next_slot - now)
+
+
+def _tm_reserve() -> None:
+    global _tm_next_slot
+    with _tm_pace_lock:
+        _tm_next_slot = max(time.monotonic(), _tm_next_slot) + _TM_MIN_INTERVAL
+
+
+def _tm_get(url: str, timeout: int = 15) -> requests.Response:
+    """Paced GET with one retry on transient blocks (429/403/5xx or a
+    block-page body).  Raises requests.RequestException after retries —
+    callers treat that as 'unknown, try again later', never as absent."""
+    for attempt in range(2):
+        _tm_pace()
+        r = _session.get(url, headers={"User-Agent": _UA}, timeout=timeout)
+        if not getattr(r, "from_cache", False):
+            _tm_reserve()
+        body = r.text.lower()
+        blocked = (r.status_code in (403, 429)
+                   or r.status_code >= 500
+                   or any(m in body for m in _BLOCK_MARKERS))
+        if not blocked:
+            return r
+        if attempt == 0:
+            time.sleep(3.0 * (attempt + 1))
+    return r
+
+
 def _pick_hit(hits: list[tuple[str, int]], full_name: str) -> int | None:
     """Prefer a hit whose normalized name contains the query's surname
     (or vice versa); fall back to the first hit."""
@@ -121,7 +170,10 @@ def _search_queries(full_name: str) -> list[str]:
 
 def resolve_tm_id(af_id: int | None, full_name: str) -> int | None:
     """Transfermarkt id for an API-football player (cached in .data/).
-    Known-absent players are cached as -1 so the search runs once, ever."""
+    Known-absent players are cached as -1 so the search runs once, ever —
+    but ONLY after a healthy search page (HTTP 200, no block markers)
+    returned no hits.  A throttled or blocked search returns None
+    UNCACHED: 'unknown' must heal on the next call, not fossilize."""
     if af_id is not None:
         con = _db()
         row = con.execute(
@@ -131,25 +183,26 @@ def resolve_tm_id(af_id: int | None, full_name: str) -> int | None:
             tm_id = int(row[0])
             return tm_id if tm_id > 0 else None
     tm_id: int | None = None
-    searched = False
+    healthy = True
     try:
         for q in _search_queries(full_name):
-            r = _session.get(_SEARCH_URL.format(q=q),
-                             headers={"User-Agent": _UA}, timeout=15)
+            r = _tm_get(_SEARCH_URL.format(q=q))
+            if r.status_code != 200 or any(
+                    m in r.text.lower() for m in _BLOCK_MARKERS):
+                healthy = False
+                break
             hits = _parse_search_results(r.text)
             if hits:
                 tm_id = _pick_hit(hits, full_name)
                 break
-        searched = True
     except Exception:  # fail-soft: any enrichment failure returns None
         return None
-    if searched and af_id is not None:
+    if healthy and tm_id is None and af_id is not None:
         con = _db()
         con.execute(
             "INSERT OR REPLACE INTO tm_map (af_id, tm_id, name, resolved_at) "
             "VALUES (?, ?, ?, ?)",
-            (af_id, tm_id if tm_id is not None else -1,
-             full_name, time.time()))
+            (af_id, -1, full_name, time.time()))
         con.commit()
         con.close()
     return tm_id
@@ -159,8 +212,7 @@ def market_value_history(tm_id: int) -> list[dict]:
     """Full market-value history: [{date, value_eur, value_str, club, age}]
     oldest first.  [] on any failure."""
     try:
-        r = _session.get(_GRAPH_URL.format(tm_id=tm_id),
-                         headers={"User-Agent": _UA}, timeout=15)
+        r = _tm_get(_GRAPH_URL.format(tm_id=tm_id))
         r.raise_for_status()
         rows = r.json().get("list") or []
     except (requests.RequestException, ValueError):

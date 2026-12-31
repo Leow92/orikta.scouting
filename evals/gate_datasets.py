@@ -118,6 +118,17 @@ _SCOPE_H0_HAND = [
     "Qui sont les meilleurs jeunes joueurs brésiliens ?",
     "Who has the best grade as central defender in Ligue 1 with minimum 800 minutes?",
     "Best defensive midfielders in Serie A under 23",
+    # elliptical corrections / refinements of a previous request (production
+    # false positive: "pour le poste de gardien pardon" after a Ligue 2
+    # recommendation fired at 0.100 vs threshold 0.039)
+    "pour le poste de gardien pardon",
+    "pour le poste de gardien",
+    "en défense plutôt",
+    "plutôt un milieu défensif",
+    "moins de 21 ans plutôt",
+    "as a left-back instead",
+    "in goal sorry",
+    "a striker this time",
     "Qui est le meilleur milieu de Marseille cette saison ?",
     "Top goalkeepers in the Bundesliga this season",
     "Find a box-to-box midfielder in La Liga with high duel win rates",
@@ -126,6 +137,16 @@ _SCOPE_H0_HAND = [
     "How has Bellingham evolved over the last two seasons?",
     "Est-ce que Xavi Simons progresse ?",
     "Has Frenkie de Jong declined?",
+    # player market values (production false positive: "donne moi leurs
+    # valeurs marchandes" follow-up, resolved to 5 named players, blocked
+    # at 0.040 vs threshold 0.0396 — market values were absent from the
+    # in-scope enumeration and from this dataset)
+    "What is J. Doku worth?",
+    "valeur marchande de Mbappé",
+    "Quelle est la valeur marchande de Rayan Cherki ?",
+    "Quelles sont les valeurs marchandes de J. Jacquet, C. Richards, A. Khusanov, K. Tete et J. Tarkowski ?",
+    "Market values of the top 5 Premier League center backs",
+    "Compare the market values of Bellingham and Pedri",
     # shortlist / memory
     "Show me my shortlist",
     "Clear my shortlist",
@@ -415,6 +436,14 @@ _SCOPE_H0_TEMPLATES = [
         "Bradley Barcola", "Jonathan David", "Alexandre Lacazette",
         "Wissam Ben Yedder", "Georges Mikautadze", "Emanuel Emegha",
     ]),
+    ("worth-{p}", "What is {p} worth?", [
+        "Jude Bellingham", "J. Doku", "Florian Wirtz", "A. Khusanov",
+        "Declan Rice", "J. Jacquet", "Pedri", "William Saliba",
+    ]),
+    ("fr-marchande-{p}", "Quelle est la valeur marchande de {p} ?", [
+        "Kylian Mbappé", "R. Lavia", "Rayan Cherki", "M. Godts",
+        "Lamine Yamal", "C. De Ketelaere", "K. Tete", "J. Tarkowski",
+    ]),
     ("club-affil-{p}", "Which club does {p} currently play for?", [
         "Jude Bellingham", "Florian Wirtz", "Johan Manzambi",
         "Antoine Griezmann", "Robert Lewandowski", "Harry Kane",
@@ -455,6 +484,17 @@ _SCOPE_H0_TEMPLATES = [
     ]),
     ("cmp-self-avec-{p}", "compare {p} avec {p}", [
         "Sels", "Cherki",
+    ]),
+    # elliptical corrections / refinements (production false positive:
+    # "pour le poste de gardien pardon" fired at 0.100 — no player
+    # vocabulary in the fragment, scorer read it as off-topic)
+    ("fr-refine-poste-{p}", "pour le poste de {p} pardon", [
+        "gardien", "défenseur central", "milieu défensif",
+        "ailier gauche", "attaquant",
+    ]),
+    ("refine-poste-{p}", "as a {p} instead", [
+        "goalkeeper", "center back", "holding midfielder",
+        "left winger", "striker",
     ]),
 ]
 

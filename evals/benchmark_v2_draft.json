@@ -3,7 +3,7 @@
   "version": "2.0.0-draft",
   "status": "not_ready_for_scoring",
   "created": "2026-12-29",
-  "refined_at": "2026-12-29T20:33:12Z",
+  "refined_at": "2026-12-29T21:10:00Z",
   "base_capture": {
     "captured_at": "2026-12-29T18:58:01Z",
     "season": {
@@ -17,7 +17,7 @@
   "purpose": {
     "summary": "Compare five system configurations: orikta with live API-football, ChatGPT, Claude and Mistral Le Chat from memory, and Gemini with Google Search.",
     "interpretation_limit": "Results compare configurations, not raw model intelligence. Tool access, search settings, model versions and run timestamps must be disclosed with every result.",
-    "primary_endpoint": "Unweighted macro-average question score across the 15 answerable data questions.",
+    "primary_endpoint": "Unweighted macro-average question score across the 16 answerable data questions.",
     "secondary_endpoints": [
       "Per-category and per-language question scores",
       "Coverage and conditional accuracy among answered data questions",
@@ -44,7 +44,7 @@
     ],
     "from_memory_rule": "Disable search and tools for from-memory arms, or relabel the arm. A default chat setting is not evidence that a model answered from memory.",
     "leakage_control": "Before running, check every question and near-paraphrase against evals/golden_queries.json, evals/gate_datasets.py, prompt few-shot examples and prior tuning sets. Record the review and keep this benchmark held out from prompt and threshold tuning.",
-    "runs": "Treat one run per arm as an exploratory pilot. Repeat stochastic arms at least three times where feasible. Report paired per-question results and bootstrap 95% confidence intervals, not a definitive league table from 17 questions."
+    "runs": "Treat one run per arm as an exploratory pilot. Repeat stochastic arms at least three times where feasible. Report paired per-question results and bootstrap 95% confidence intervals, not a definitive league table from 18 questions."
   },
   "stat_definitions": {
     "scope": "Domestic league matches only. Cups, European competitions and internationals are excluded.",
@@ -69,7 +69,7 @@
       "blinding": "Hide arm identities and randomize response order before judging.",
       "provider": "Prefer an independent judge. If Mistral is used, disclose that Mistral is also a benchmarked arm and orikta's router provider.",
       "determinism": "Temperature 0 is recorded but is not treated as a guarantee of deterministic judging.",
-      "human_review": "Human-review all 85 pilot responses if feasible. Otherwise review every failure, hallucination, refusal and judge disagreement plus a random 20% sample, and report agreement.",
+      "human_review": "Human-review all 90 pilot responses if feasible. Otherwise review every failure, hallucination, refusal and judge disagreement plus a random 20% sample, and report agreement.",
       "artifacts_required": [
         "Judge prompt version",
         "Rubric version",
@@ -373,6 +373,27 @@
       ]
     },
     {
+      "id": "top-belgians-u25-market-values-fr",
+      "category": "leaderboard",
+      "lang": "fr",
+      "question": "Au 29 décembre 2026, quels joueurs belges de moins de 25 ans ont une valeur marchande Transfermarkt d'au moins 25 millions d'euros ? Inclure toutes les égalités.",
+      "ground_truth": {
+        "type": "threshold_set",
+        "valid_at": null,
+        "season_label": "2026/27",
+        "stat": "market_value_eur",
+        "provider": "Transfermarkt",
+        "threshold": 25000000,
+        "scope_note": "moins de 25 ans = aged 24 or younger at valid_at (strict reading).",
+        "players": [],
+        "verification": {
+          "status": "recapture_required_before_scoring",
+          "note": "Deliberate variant of golden_queries.json chain-discover-market-values-top10 (threshold framing, not top-10 ordinal) so the routing-eval case does not leak into this benchmark. Ground truth must be captured from Transfermarkt with retrieval timestamp and raw response hash before scoring; do not fabricate the value set."
+        }
+      },
+      "expected_facts": []
+    },
+    {
       "id": "h2h-haaland-mbappe",
       "category": "head-to-head",
       "lang": "en",
@@ -566,6 +587,7 @@
     {"id": "top-pl-assists", "blocking": true, "reason": "Resolve Gvardiol's 6 versus 7 assists from the chosen primary provider and record the assist definition."},
     {"id": "club-debruyne", "blocking": true, "reason": "Club status was volatile during the January transfer window."},
     {"id": "h2h-haaland-mbappe", "blocking": true, "reason": "The verdict margin is one goal and can change with one match."},
+    {"id": "top-belgians-u25-market-values-fr", "blocking": true, "reason": "Capture the Transfermarkt market-value set (>= EUR 25M, Belgian, aged <= 24) with retrieval timestamp and raw response hash before scoring."},
     {"id": "all-live-items", "blocking": "if_run_after_capture", "reason": "Recapture every live value if any arm runs after the stored valid_at timestamp."}
   ],
   "coverage_gaps": [
@@ -574,6 +596,6 @@
     {"track": "cross_arm", "gap": "Add an explicit raw-total versus per-90 contrast question; Palmer and Dembélé currently provide the inputs but only the raw-total question is asked."},
     {"track": "cross_arm", "gap": "Score citation and source correctness separately from final-answer correctness."},
     {"track": "orikta_only", "gap": "Test tool-sequence accuracy, argument correctness, final source selection, shortlist memory and role-grade overrides in a separate agentic track. Do not compare those tool-dependent scores with from-memory arms."},
-    {"track": "cross_arm", "gap": "Expand beyond 17 questions and balance category and language cells before making comparative claims."}
+    {"track": "cross_arm", "gap": "Expand beyond 18 questions and balance category and language cells before making comparative claims."}
   ]
 }

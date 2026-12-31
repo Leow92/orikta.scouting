@@ -23,7 +23,15 @@ LLM_PROVIDER = "mistral"  # "groq" | "mistral"
 GROQ_NARRATIVE_MODEL = os.getenv("GROQ_NARRATIVE_MODEL", "openai/gpt-oss-120b")
 GROQ_ROUTER_MODEL    = os.getenv("GROQ_ROUTER_MODEL",    "llama-3.3-70b-versatile")
 
-MISTRAL_NARRATIVE_MODEL = os.getenv("MISTRAL_NARRATIVE_MODEL", "mistral-small-2603")
+# Narrative: mistral-5-0-flash over mistral-small-2603 — benchmarked on the
+# citation-grammar contract ([[Player]] / [[Metric]] tokens render the
+# numbers; the model never writes them).  small-2603 hand-writes amounts
+# (9 raw "€xxM" per answer on the top-10+values shape) and wraps numbers
+# in tokens ("[[€75M]]", "[[99p]]") — hallucinated values were a
+# production false positive.  flash: 0 violations in both query shapes,
+# richer metric citations, same total latency (~8-10s; first token lands
+# later — reasoning runs before the stream).  Overridable via .env.
+MISTRAL_NARRATIVE_MODEL = os.getenv("MISTRAL_NARRATIVE_MODEL", "mistral-5-0-flash")
 MISTRAL_ROUTER_MODEL    = os.getenv("MISTRAL_ROUTER_MODEL",    "mistral-5-nano")
 
 # Resolved models (used for logging)
@@ -224,9 +232,12 @@ def _route_mistral(messages: list, max_tokens: int = 256) -> str:
         # Reasoning tokens share the completion budget — a small cap gets
         # consumed entirely by thinking, leaving no room for the JSON itself
         # (observed: empty responses on later turns with two observations in
-        # context → "Malformed JSON twice" → forced termination). 4000 gives
-        # the thinking room to finish; the cap is a ceiling, not a target.
-        kwargs["max_tokens"] = max(max_tokens, 4000)
+        # context → "Malformed JSON twice" → forced termination).  Complex
+        # multi-constraint queries (recommendations with named candidates,
+        # two observations in context) can think past 4000 tokens and get
+        # truncated mid-JSON; 8000 covers the worst observed thinking while
+        # staying a ceiling, not a target — billed only when used.
+        kwargs["max_tokens"] = max(max_tokens, 8000)
     else:
         kwargs["temperature"] = 0
     t0 = time.perf_counter()
