@@ -89,6 +89,25 @@ h2 { font-size: clamp(26px, 4vw, 38px); line-height: 1.1; letter-spacing: -0.02e
 .tool b { display: block; font-size: 16.5px; margin-bottom: 3px; }
 .tool p { margin: 0; font-size: 14.5px; color: var(--muted); line-height: 1.55; }
 
+/* ---------- examples ---------- */
+.demo {
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg-soft);
+  padding: 28px 30px 24px; margin-bottom: 22px;
+}
+.demo:last-child { margin-bottom: 0; }
+.demo .lbl { font: 700 10.5px/1 inherit; letter-spacing: 0.13em;
+             text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+.demo .q { font-size: 18px; font-weight: 700; letter-spacing: -0.01em;
+           margin: 0 0 16px; }
+.demo .q::before { content: "« "; color: var(--accent); }
+.demo .q::after { content: " »"; color: var(--accent); }
+.demo .a { font-size: 14.5px; color: var(--soft); line-height: 1.6;
+           margin: 0 0 16px; padding-left: 14px; border-left: 3px solid var(--accent); }
+.demo .a b { color: var(--text); }
+.demo .src { margin-top: 12px; font-size: 12px; color: var(--muted); }
+.demo .shot { width: 100%; display: block; margin-top: 18px;
+              border: 1px solid var(--line); border-radius: 10px; }
+
 /* ---------- difference ladder ---------- */
 .ladder { background: var(--bg-soft); }
 .step {
@@ -174,10 +193,12 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
 <!-- HERO -->
 <div class="hero">
   <div class="wrap">
-    <p class="eyebrow">Football scouting · AI-native</p>
+    <p class="eyebrow">Deep football scouting · AI-native</p>
     <h1>Scouting answers, <em>grounded in data.</em></h1>
-    <p>orikta.scouting answers scouting questions in natural language —
-    every claim traceable to live match data, not to a model's memory.</p>
+    <p>orikta.scouting is a deep scouting tool: ask in natural language, get
+    criteria-driven shortlists, deterministic grades and live market values —
+    every claim traceable to match data, not to a model's memory. And
+    benchmarked against the general assistants on exactly that.</p>
     <a class="arrow-link" href="/">Ask your first question &rarr;</a>
   </div>
 </div>
@@ -229,37 +250,88 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
   </div>
 </section>
 
+<!-- EXAMPLES -->
+<section>
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-no">02</span>
+      <p class="eyebrow" style="margin:0">See it in action</p></div>
+    <h2>Ask like a scout. <em style="font-style:normal;color:var(--accent)">Get answered like one.</em></h2>
+    <p class="sec-sub">One real conversation, three questions, verbatim
+    screenshots. No dashboards to learn, no exports to stitch — the workflow
+    of an afternoon, compressed into a sentence.</p>
+
+    <div class="demo">
+      <div class="lbl">1 · Live discovery — the question, the ranking, the receipts</div>
+      <p class="q">Who are the 10 best young players under 23 in the Premier League this season?</p>
+      <p class="a">One question, a full scouting board: <b>discover</b> pulls
+      the live pool (302 eligible players), grades every one on role fit, and
+      returns the ranked shortlist with the standout metrics behind each
+      grade — every number clickable to its source.</p>
+      <img class="shot" src="assets/demo/discovery-table.png"
+           alt="orikta discovery table — top 10 U22 Premier League players ranked by grade" loading="lazy">
+    </div>
+
+    <div class="demo">
+      <div class="lbl">2 · Follow-up — the conversation does the work</div>
+      <p class="q">And only defensive midfielders under 21?</p>
+      <p class="a">No retyping, no filters. The follow-up is resolved against
+      the previous shortlist, the constraints stack, and the pool is
+      re-ranked live — see the resolved query in the footer of the answer.
+      The shortlist went from ten names to the five real No.6s.</p>
+      <img class="shot" src="assets/demo/followup-table.png"
+           alt="orikta follow-up answer — best defensive midfielders under 21, re-scoped discovery table" loading="lazy">
+    </div>
+
+    <div class="demo">
+      <div class="lbl">3 · Market values — grade meets price</div>
+      <p class="q">What are the market values of the top 3?</p>
+      <p class="a"><b>Market value</b> attaches live Transfermarkt valuations
+      — dated, citable — to the players from the previous answer, with each
+      player's value history charted. Grade and price in one glance: that is
+      the shortlist-to-valuation loop an afternoon of exports used to take.</p>
+      <img class="shot" src="assets/demo/market-values.png"
+           alt="orikta market values — dated Transfermarkt pills and value history chart" loading="lazy">
+    </div>
+  </div>
+</section>
+
 <!-- DIFFERENCE -->
 <section class="ladder">
   <div class="wrap">
-    <div class="sec-head"><span class="sec-no">02</span>
+    <div class="sec-head"><span class="sec-no">03</span>
       <p class="eyebrow" style="margin:0">The difference</p></div>
     <h2>Why not just use ChatGPT?</h2>
     <p class="sec-sub">General assistants answer scouting questions from
-    training memory — stale, unverifiable, and confident anyway.</p>
-    <div class="step"><div class="no">01<small> /04</small></div><div>
+    training memory — stale, unverifiable, and confident anyway. orikta is
+    built differently, down to where it runs.</p>
+    <div class="step"><div class="no">01<small> /05</small></div><div>
       <b>An agent, not a wrapper.</b>
       <p>The question is planned and routed to purpose-built tools that query
       live API-football data. The model orchestrates; the data answers.</p></div></div>
-    <div class="step"><div class="no">02<small> /04</small></div><div>
+    <div class="step"><div class="no">02<small> /05</small></div><div>
       <b>Calibrated scope control.</b>
       <p>Two statistical gates — EVT-calibrated, false-alarm-budgeted — decide
       what deserves the pipeline. Measured decisions, not vibes.</p></div></div>
-    <div class="step"><div class="no">03<small> /04</small></div><div>
+    <div class="step"><div class="no">03<small> /05</small></div><div>
       <b>Deterministic grading.</b>
       <p>The /100 grade is computed, not generated. Reproducible and
       explainable — same input, same number, every time.</p></div></div>
-    <div class="step"><div class="no">04<small> /04</small></div><div>
+    <div class="step"><div class="no">04<small> /05</small></div><div>
       <b>Provenance on every answer.</b>
       <p>Which endpoints, which seasons, which numbers — every claim carries
       its sources.</p></div></div>
+    <div class="step"><div class="no">05<small> /05</small></div><div>
+      <b>European by design.</b>
+      <p>Hosted in Germany on netcup, powered by the European Mistral model
+      suite. Your scouting questions and your shortlists stay on European
+      soil — no US AI dependency in the loop.</p></div></div>
   </div>
 </section>
 
 <!-- LANDSCAPE -->
 <section>
   <div class="wrap">
-    <div class="sec-head"><span class="sec-no">03</span>
+    <div class="sec-head"><span class="sec-no">04</span>
       <p class="eyebrow" style="margin:0">The landscape</p></div>
     <h2>The missing quadrant.</h2>
     <p class="sec-sub">Scouting tools today sit in two camps: professional
@@ -299,40 +371,46 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
 <!-- BENCHMARK -->
 <section>
   <div class="wrap">
-    <div class="sec-head"><span class="sec-no">04</span>
-      <p class="eyebrow" style="margin:0">Benchmark v1</p></div>
-    <h2>Measured, not marketed.</h2>
-    <p class="sec-sub">17 representative scouting questions, run the same
-    day against ChatGPT, Claude, Gemini, Mistral Le Chat, and orikta —
-    graded against API-football as ground truth. Published here in full,
-    including where we lose.</p>
-    <div class="fixture">
-      <div class="teams"><span>orikta</span> vs ChatGPT <small style="color:var(--muted);font-weight:400">· from memory</small></div>
-      <div class="badge">Scheduled</div>
+    <div class="sec-head"><span class="sec-no">05</span>
+      <p class="eyebrow" style="margin:0">Benchmark v2 · first evaluation published</p></div>
+    <h2>Deep scouting, <em style="font-style:normal;color:var(--accent)">measured.</em></h2>
+    <p class="sec-sub">Simple score-checking questions any assistant gets right.
+    Deep scouting is different: multi-constraint questions where the answer is
+    a whole shortlist pulled from live data — league talent scans, injury
+    replacement profiling, cross-league recruitment shortlists with grades and
+    market values. We benchmark orikta against the general assistants on
+    exactly that: identical questions, same day, graded blind by an
+    independent judge against ground truth derived from the live data pool —
+    set fidelity, not fluency.</p>
+    <div class="compare-table" style="margin-top:34px">
+      <div class="ct-row ct-head">
+        <div>First evaluation · three deep scouting questions</div><div>Macro score</div>
+      </div>
+      <div class="ct-row ct-us">
+        <div><b>orikta.scouting</b><small>agentic pipeline on live data</small></div>
+        <div><b>0.78</b></div>
+      </div>
+      <div class="ct-row">
+        <div><b>Mistral Le Chat</b><small>Pro plan · web search on</small></div>
+        <div>0.31</div>
+      </div>
+      <div class="ct-row">
+        <div><b>Gemini</b><small>grounded in Google Search</small></div>
+        <div>0.07</div>
+      </div>
     </div>
-    <div class="fixture">
-      <div class="teams"><span>orikta</span> vs Claude <small style="color:var(--muted);font-weight:400">· from memory</small></div>
-      <div class="badge">Scheduled</div>
-    </div>
-    <div class="fixture">
-      <div class="teams"><span>orikta</span> vs Gemini <small style="color:var(--muted);font-weight:400">· grounded in Google Search</small></div>
-      <div class="badge">Scheduled</div>
-    </div>
-    <div class="fixture">
-      <div class="teams"><span>orikta</span> vs Mistral Le Chat <small style="color:var(--muted);font-weight:400">· from memory — orikta's own router model</small></div>
-      <div class="badge">Scheduled</div>
-    </div>
-    <p class="method">Methodology: identical questions, same day; answers
-    graded on factual accuracy against live API-football data.
-    General-knowledge questions are explicitly out of scope — that is not
-    the job.</p>
+    <p class="method">Methodology: identical questions, same day, verbatim
+    answers; extraction by an independent judge model, scoring computed in
+    code (set precision / recall / F1) — no judge arithmetic. Zero
+    hallucinated players for orikta across the run. Full methodology and
+    per-question results are open in the repository.</p>
   </div>
 </section>
 
 <!-- TECH -->
 <section>
   <div class="wrap">
-    <div class="sec-head"><span class="sec-no">05</span>
+    <div class="sec-head"><span class="sec-no">06</span>
       <p class="eyebrow" style="margin:0">Under the hood</p></div>
     <h2>Built like it matters.</h2>
     <div class="pills">

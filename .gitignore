@@ -36,5 +36,8 @@ test_groq.py
 TODOs.md
 evals/.gate_scores_cache.json
 
+# --- Evaluation work (internal, not for the public repo) ---
+evals/
+
 # --- Eval run outputs (regenerate with evals/run_rewrite_eval.py) ---
 evals/rewrite_fidelity_results/
